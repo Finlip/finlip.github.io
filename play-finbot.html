@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Play finbot · finlip</title><meta name="description" content="Play random standard chess and antichess in your browser, without signing in."><style>
+:root{color-scheme:light;--bg:#f6f4eb;--paper:#fffdf7;--ink:#26343b;--muted:#5d6a70;--line:#dcded4;--accent:#8057b4;--soft:#e5d9f6}html[data-theme=dark]{color-scheme:dark;--bg:#171d24;--paper:#222b34;--ink:#edf0e9;--muted:#b3c0c7;--line:#3e4b55;--accent:#bda0ef;--soft:#3e3451}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main,header{max-width:1020px;margin:auto;padding:20px 18px}header{display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}a{color:var(--accent)}.brand{font-weight:900;font-size:30px;letter-spacing:-2px;text-decoration:none;color:var(--ink)}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;letter-spacing:-.04em;margin:8px 0}h2{font-size:20px;margin:0 0 8px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.eyebrow{text-transform:uppercase;font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--accent)}.layout{display:grid;grid-template-columns:minmax(0,510px) minmax(0,1fr);gap:20px;align-items:start;margin-top:20px}.panel{border:1px solid var(--line);border-radius:14px;background:var(--paper);padding:18px}button,.action{font:inherit;color:var(--ink);border:1px solid var(--line);background:var(--paper);border-radius:9px;padding:9px 13px;font-weight:650;cursor:pointer;text-decoration:none;display:inline-block}button:disabled{opacity:.5;cursor:default}.action{background:var(--soft);border-color:var(--accent)}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1;border:1px solid #776958;overflow:hidden;border-radius:5px}.sq{position:relative;display:grid;place-items:center;min-width:0;min-height:0;padding:0;border:0;border-radius:0;aspect-ratio:1;font:normal clamp(22px,6.8vw,52px)/1 'DejaVu Sans','Segoe UI Symbol',serif;touch-action:manipulation;user-select:none}.sq.light{background:#f0d9b5}.sq.dark{background:#b58863}.sq.last{box-shadow:inset 0 0 0 100px #c7cc4d66}.sq.selected{box-shadow:inset 0 0 0 4px #267eab}.sq.hint{box-shadow:inset 0 0 0 4px #ebbe29}.sq:focus-visible{outline:3px solid #245c98;outline-offset:-3px;z-index:1}.piece{pointer-events:none}.whitepiece{color:#fffdf5;-webkit-text-stroke:1px #333}.blackpiece{color:#252321;-webkit-text-stroke:.4px #161616}.coord{position:absolute;font:700 10px/1 system-ui;color:#4c392d;pointer-events:none}.rank{top:3px;left:3px}.file{right:3px;bottom:3px}.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.status{font-size:18px;font-weight:750;min-height:2.8em;margin:10px 0 3px}.score{font-size:25px;font-weight:800}.choice{margin:18px 0;border-top:1px solid var(--line);padding-top:16px}#promotion{margin-top:10px}select{font:inherit;padding:6px;background:var(--paper);color:var(--ink)}[hidden]{display:none!important}@media(max-width:730px){.layout{grid-template-columns:1fr}.panel{padding:13px}.sq{font-size:clamp(23px,9vw,54px)}}
+
+.settings{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}.settings label{flex:1;min-width:115px;font-size:12px;color:var(--muted);font-weight:750}.settings select{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:8px}.clockrow{display:flex;align-items:center;justify-content:space-between;padding:8px 0;font-weight:750;gap:8px}.clock{font-size:24px;font-variant-numeric:tabular-nums;background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:3px 9px}.clock.ticking{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.sq.target:after{content:'';position:absolute;width:24%;height:24%;background:#246d4599;border-radius:50%;pointer-events:none}.sq.target:has(.piece):after{width:85%;height:85%;background:transparent;border:4px solid #246d4599}.status{min-height:1.5em}.moves{max-height:100px;overflow:auto;overflow-wrap:anywhere}.board .sq{font-size:clamp(22px,6.8vw,52px)}@media(max-width:730px){.board .sq{font-size:clamp(23px,9vw,54px)}}
+</style></head><body><header><a class="brand" href="index.html">finlip.</a><a href="index.html">← Home</a></header><main><p class="eyebrow">Games &amp; strategy · Chess</p><h1>Play finbot v0.0</h1><p>Completely random moves. No intelligence, artificial or otherwise.</p><div class="layout"><section class="panel"><div class="settings"><label>Variant<select id="variant"><option value="chess">Standard chess</option><option value="antichess">Antichess</option></select></label><label>Time control<select id="time"><option value="30+0">½+0</option><option value="60+0">1+0</option><option value="180+2">3+2</option><option value="300+3">5+3</option><option value="0+0">Unlimited</option></select></label><label>Play as<select id="color"><option value="white">White</option><option value="black">Black</option><option value="random">Random</option></select></label></div><div class="controls"><button class="action" id="start" disabled>New game</button><button id="resign" disabled>Resign</button></div><p id="status" class="status" role="status">Loading chess rules…</p><div class="clockrow"><span id="topName">finbot</span><span class="clock" id="topClock">0:30.0</span></div><div id="board" class="board" role="group" aria-label="Chessboard" hidden></div><div class="clockrow"><span id="bottomName">You</span><span class="clock" id="bottomClock">0:30.0</span></div><div id="promotion" hidden><label for="promote">Promote to </label><select id="promote"></select> <button id="confirmPromotion">Play</button> <button id="cancelPromotion">Cancel</button></div><p class="muted">Tap or click a piece, then its destination. The clock begins when you start a game. Settings apply to the next game.</p><div id="moves" class="muted moves" aria-label="Moves played"></div></section><aside class="panel"><h2>Just for fun</h2><p>Every legal move has an equal chance of being played. You might run out of time before you can beat me. My creator did. :D</p><p>In antichess, captures are compulsory and the goal is to lose your pieces or have no legal move.</p><h2>Your session</h2><p id="record">0 wins · 0 losses · 0 draws</p><p class="muted">Games and session scores are not saved or sent to Lichess. Closing or reloading the page clears them. The chess rules are loaded from a public CDN; no login or API token is needed.</p><div class="choice"><h2>Play on Lichess</h2><p>finbot accepts casual ½+0 chess and antichess challenges on Lichess only when its creator knows someone wants to play and his computer is on.</p><p><a class="action" href="https://lichess.org/@/finbot" target="_blank" rel="noopener noreferrer">Visit finbot on Lichess ↗</a></p><p><a href="https://lichess.org/@/finlip" target="_blank" rel="noopener noreferrer">Message its creator, finlip ↗</a></p></div><p><a href="chess-daily.html">Try the puzzle of the day →</a></p><p class="muted">Chess rules: <a href="https://github.com/niklasf/chessops">chessops 0.15.1</a> (GPL-3.0-or-later). <a href="https://github.com/Finlip/finlip.github.io/blob/main/play-finbot.html">Page source</a> (GPL-3.0-or-later).</p></aside></div><noscript>JavaScript is required to play.</noscript></main><script type="module">
+const $=id=>document.getElementById(id);
+try{const t=localStorage.getItem('finlip.theme')||'auto';document.documentElement.dataset.theme=t==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t}catch{}
+const names=['a','b','c','d','e','f','g','h'];
+const sqname=s=>names[s%8]+(Math.floor(s/8)+1);
+const glyph={king:'♚',queen:'♛',rook:'♜',bishop:'♝',knight:'♞',pawn:'♟\uFE0E'};
+const opposite=c=>c==='white'?'black':'white';
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+let defaultPosition,makeFen,makeSan;
+let pos=null, human='white', active=false, ended=false, selected=null,last=[],moves=[],pending=[],botTimer=null,turnStart=0,remaining={},initial=30000,increment=0,history=new Map(),notation=[],stats={win:0,loss:0,draw:0};
+function legal(p){
+ const result=[];
+ for(const [from,dests] of p.allDests())for(const to of dests){
+  const piece=p.board.get(from);
+  const promotions=piece.role==='pawn'&&(to<8||to>=56)?(p.rules==='antichess'?['queen','rook','bishop','knight','king']:['queen','rook','bishop','knight']):[undefined];
+  const castle=p.rules==='chess'&&piece.role==='king'&&p.board.get(to)?.color===piece.color;
+  const display=castle?Math.floor(from/8)*8+(to>from?6:2):to;
+  for(const promotion of promotions){const m={from,to,...(promotion?{promotion}:{})};if(p.isLegal(m))result.push({m,display});}
+ }
+ return result;
+}
+function key(){return makeFen(pos.toSetup()).split(' ').slice(0,4).join(' ')}
+function remember(){const k=key();history.set(k,(history.get(k)||0)+1);return history.get(k)}
+function clock(c){if(initial===Infinity)return Infinity;return Math.max(0,remaining[c]-(active&&pos.turn===c?performance.now()-turnStart:0))}
+function fmt(ms){if(ms===Infinity)return '∞';const n=Math.ceil(Math.max(0,ms)/100);return Math.floor(n/600)+':'+String(Math.floor(n/10)%60).padStart(2,'0')+'.'+n%10}
+function clocks(){
+ if(!pos)return;
+ for(const [id,c] of [['topClock',opposite(human)],['bottomClock',human]]){
+  $(id).textContent=fmt(clock(c));$(id).classList.toggle('ticking',active&&pos.turn===c);
+ }
+}
+function finish(winner,reason){
+ if(!active)return;
+ remaining[pos.turn]=clock(pos.turn);active=false;ended=true;clearTimeout(botTimer);botTimer=null;selected=null;pending=[];$('promotion').hidden=true;
+ const r=winner===undefined?'Draw':winner===human?'You win!':'Finbot wins!';
+ stats[winner===undefined?'draw':winner===human?'win':'loss']++;
+ $('record').textContent=stats.win+' wins · '+stats.loss+' losses · '+stats.draw+' draws';
+ $('status').textContent=r+' — '+reason+'.';render();
+}
+function timeout(){
+ if(!active||initial===Infinity||clock(pos.turn)>0)return false;
+ const winner=opposite(pos.turn);
+ finish(pos.rules==='chess'&&pos.hasInsufficientMaterial(winner)?undefined:winner,'time expired');
+ return true;
+}
+function adjudicate(){
+ const o=pos.outcome();
+ if(o){finish(o.winner,o.winner===undefined?'drawn position':pos.rules==='antichess'?'antichess victory':'checkmate');return true}
+ if(pos.halfmoves>=100){finish(undefined,'50-move rule');return true}
+ if((history.get(key())||0)>=3){finish(undefined,'threefold repetition');return true}
+ return false;
+}
+function render(){
+ if(!pos)return;
+ const b=$('board');b.replaceChildren();
+ const targets=new Set(moves.filter(x=>x.m.from===selected).map(x=>x.display));
+ for(let row=0;row<8;row++)for(let col=0;col<8;col++){
+  const f=human==='white'?col:7-col,r=human==='white'?7-row:row,s=r*8+f,p=pos.board.get(s);
+  const button=document.createElement('button');button.type='button';button.dataset.sq=s;
+  button.className='sq '+((row+col)%2?'dark':'light')+(last.includes(s)?' last':'')+(selected===s?' selected':'')+(targets.has(s)?' target':'');
+  button.setAttribute('aria-label',sqname(s)+(p?', '+p.color+' '+p.role:', empty'));
+  button.setAttribute('aria-pressed',String(selected===s));
+  if(p){const span=document.createElement('span');span.className='piece '+(p.color==='white'?'whitepiece':'blackpiece');span.textContent=glyph[p.role];span.setAttribute('aria-hidden','true');button.append(span)}
+  if(col===0||row===7){if(col===0){const a=document.createElement('span');a.className='coord rank';a.textContent=r+1;button.append(a)}if(row===7){const a=document.createElement('span');a.className='coord file';a.textContent=names[f];button.append(a)}}
+  b.append(button);
+ }
+ $('topName').textContent='finbot · '+cap(opposite(human));$('bottomName').textContent='You · '+cap(human);
+ $('moves').textContent=notation.map((s,i)=>(i%2===0?Math.floor(i/2)+1+'. ':'')+s).join(' ');
+ $('resign').disabled=!active;
+ clocks();
+}
+function turn(){
+ moves=legal(pos);selected=null;pending=[];$('promotion').hidden=true;
+ $('status').textContent=(pos.turn===human?'Your turn':'Finbot to move')+(pos.rules==='chess'&&pos.isCheck()?' · Check':'');
+ render();
+ if(pos.turn!==human)botTimer=setTimeout(()=>{botTimer=null;if(!active||pos.turn===human||timeout())return;if(moves.length)play(moves[Math.floor(Math.random()*moves.length)]);},30);
+}
+function play(entry){
+ if(!active||timeout()||!moves.includes(entry))return;
+ const c=pos.turn,m=entry.m;
+ const label=makeSan(pos,m);
+ remaining[c]=clock(c)+increment;
+ last=[m.from,entry.display];pos.play(m);notation.push(label);turnStart=performance.now();remember();
+ if(!adjudicate())turn();
+}
+function pick(s){
+ if(!active||pos.turn!==human||pending.length||timeout())return;
+ const choices=moves.filter(x=>x.m.from===selected&&x.display===s);
+ if(choices.length===1){play(choices[0]);return}
+ if(choices.length>1){pending=choices;const sel=$('promote');sel.replaceChildren();for(const e of choices){const option=document.createElement('option');option.value=e.m.promotion;option.textContent=cap(e.m.promotion);sel.append(option)}$('promotion').hidden=false;sel.focus();return}
+ if(pos.board.get(s)?.color===human){selected=selected===s?null:s;render();$('board').querySelector('[data-sq="'+s+'"]')?.focus({preventScroll:true});}
+}
+function setup(start){
+ clearTimeout(botTimer);botTimer=null;
+ pos=defaultPosition($('variant').value);human=$('color').value;
+ if(human==='random')human=Math.random()<0.5?'white':'black';
+ const [base,inc]=$('time').value.split('+').map(Number);
+ initial=base===0?Infinity:base*1000;increment=inc*1000;
+ remaining={white:initial,black:initial};active=start;ended=false;selected=null;last=[];pending=[];moves=[];notation=[];history=new Map();remember();turnStart=performance.now();$('promotion').hidden=true;
+ if(start)turn();else{$('status').textContent='Choose your settings and start a game.';render()}
+}
+$('board').addEventListener('click',e=>{const b=e.target.closest('[data-sq]');if(b)pick(Number(b.dataset.sq))});
+$('confirmPromotion').onclick=()=>{const e=pending.find(x=>x.m.promotion===$('promote').value);if(e)play(e)};
+$('cancelPromotion').onclick=()=>{pending=[];$('promotion').hidden=true};
+$('start').onclick=()=>{if(active&&!confirm('Abandon this game and start a new one?'))return;setup(true)};
+$('resign').onclick=()=>{if(active&&confirm('Resign this game?'))finish(opposite(human),'resignation')};
+setInterval(()=>{if(active){if(!timeout())clocks()}},50);
+async function load(){
+ try{
+  const [v,f,s]=await Promise.all([import('https://esm.sh/chessops@0.15.1/variant?bundle'),import('https://esm.sh/chessops@0.15.1/fen?bundle'),import('https://esm.sh/chessops@0.15.1/san?bundle')]);
+  defaultPosition=v.defaultPosition;makeFen=f.makeFen;makeSan=s.makeSan;
+  // Verify both variants load and generate the 20 initial legal moves.
+  if(legal(defaultPosition('chess')).length!==20||legal(defaultPosition('antichess')).length!==20)throw Error('Rules initialization failed');
+  setup(false);$('start').disabled=false;$('board').hidden=false;
+ }catch(e){console.error(e);$('status').textContent='Chess rules could not load. Check your internet connection or content blocker, then reload.'}
+}
+load();
+</script></body></html>
