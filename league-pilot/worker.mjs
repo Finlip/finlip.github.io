@@ -107,8 +107,10 @@ export class Pilot{
   constructor(state,env){this.store=state.storage;this.env=env;this.queue=Promise.resolve()}
   serial(fn){const p=this.queue.then(fn,fn);this.queue=p.catch(()=>{});return p}
   async fetch(r){return this.serial(()=>this.handle(r))}
-  async alarm(){return this.serial(async()=>{const s=await this.store.get("pilot")||fresh();await this.sync(s);tick(s,Date.now());await this.save(s)})}
-  async save(s){await this.store.put("pilot",s);if(s.start&&!s.closed){const end=s.start+7*DAY;if(Date.now()<end||s.fixtures.some(f=>f.game&&!f.result&&Date.now()<end+DAY)){const current=await this.store.getAlarm();if(current===null||current<=Date.now())await this.store.setAlarm(Date.now()+2*MIN)}else await this.store.deleteAlarm()}else await this.store.deleteAlarm()}
+  async alarm(){return this.serial(async()=>{const s=await this.store.get("pilot")||fresh();await this.cleanup();if(!s.closed&&s.start&&Date.now()<s.start+8*DAY)await this.sync(s);tick(s,Date.now());await this.save(s)})}
+  async cleanup(){const now=Date.now();for(const prefix of ["flow:","session:"]){const entries=await this.store.list({prefix});for(const [key,v] of entries)if(v.expires<=now)await this.store.delete(key)}}
+  async wakeBy(t){const next=await this.store.getAlarm();if(next===null||next<=Date.now()||next>t)await this.store.setAlarm(t)}
+  async save(s){await this.store.put("pilot",s);const now=Date.now(),end=s.start+7*DAY;if(s.start&&!s.closed&&(now<end||s.fixtures.some(f=>f.game&&!f.result&&now<end+DAY))){await this.wakeBy(now+2*MIN);return}let expiry=Infinity;for(const prefix of ["flow:","session:"]){for(const v of (await this.store.list({prefix})).values())expiry=Math.min(expiry,v.expires)}if(Number.isFinite(expiry))await this.wakeBy(Math.max(now+1000,expiry));else await this.store.deleteAlarm()}
   async sync(s){
     if(Date.now()<s.backoff)return;
     for(const f of s.fixtures){
@@ -137,7 +139,7 @@ export class Pilot{
     if(r.method==="GET"&&url.pathname==="/login"){
       const verifier=rand(),state=rand(),flow=rand(),digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier)));
       const challenge=btoa(String.fromCharCode(...digest)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-      await this.store.put("flow:"+flow,{verifier,state,expires:now+10*MIN});
+      await this.cleanup();await this.store.put("flow:"+flow,{verifier,state,expires:now+10*MIN});await this.wakeBy(now+10*MIN);
       const q=new URLSearchParams({response_type:"code",client_id:CLIENT,redirect_uri:url.origin+"/callback",scope:"challenge:write",state,code_challenge:challenge,code_challenge_method:"S256"});
       return redirect(LICHESS+"/oauth?"+q,[setCookie(FLOW,flow,600)]);
     }
@@ -152,7 +154,7 @@ export class Pilot{
         const token=(await tokenResponse.json()).access_token;assert(typeof token==="string","Lichess token missing.");
         const accountResponse=await api("/api/account",token);assert(accountResponse.ok,"Could not verify Lichess identity.");
         const account=await accountResponse.json(),user=String(account.id||"").toLowerCase();assert(USERS.includes(user),"This account is not invited to Pilot 0.");
-        const id=rand();await this.store.put("session:"+id,{user,token,expires:now+8*DAY});if(session)await this.store.delete("session:"+sid);
+        const id=rand();await this.store.put("session:"+id,{user,token,expires:now+8*DAY});if(session)await this.store.delete("session:"+sid);await this.wakeBy(now+8*DAY);
         return redirect("/",[setCookie(FLOW,"",0),setCookie(COOKIE,id,8*86400)]);
       }catch(e){return html(page(s,null,e.message),400)}
     }
