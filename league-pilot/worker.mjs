@@ -87,14 +87,14 @@ function page(s,u,notice=""){
         body+='<p>Agreed time: '+date(f.scheduled)+'</p>';
         if(f.pending)body+='<p>Challenge creation outcome uncertain. No duplicate challenge will be issued. This needs pilot review.</p>';
         if(f.game){
-          body+='<p>Tracked Lichess challenge/game: <a href="https://lichess.org/'+esc(f.game.id)+'" target="_blank" rel="noopener noreferrer">'+esc(f.game.id)+'</a></p><p>Open it on Lichess to accept/play. Result checking runs automatically.</p>';
-          if(f.game.by===u&&!f.game.seen)body+=btn("cancel",f.id,"Cancel unaccepted challenge");
+          body+='<p>Tracked Lichess challenge/game: <a href="https://lichess.org/'+esc(f.game.id)+'" target="_blank" rel="noopener noreferrer">'+esc(f.game.id)+'</a></p><p>Open it on Lichess to play (or accept if needed). Result checking runs automatically.</p>';
+          if(f.game.by===u&&!f.game.seen&&!f.game.accepted)body+=btn("cancel",f.id,"Cancel unaccepted challenge");
         }
         if(!f.game&&!f.pending&&now<s.start+7*DAY){
           if(f.proposal){body+='<p>Proposed by '+esc(f.proposal.by)+': '+date(f.proposal.time)+'</p>';if(f.proposal.by!==u)body+=btn("accept",f.id,"Accept proposed time");}
           body+='<form method="post" action="/action" onsubmit="const t=this.querySelector(\'input[type=datetime-local]\');this.elements.when.value=new Date(t.value).toISOString()"><input type="hidden" name="action" value="propose"><input type="hidden" name="id" value="'+f.id+'"><input type="hidden" name="when"><label>Propose / counter-propose / reschedule (your local time)<input type="datetime-local" required></label><button>Propose time</button></form>';
           if(!f.scheduled&&f.options.length&&now<s.start+3*DAY){body+='<form method="post" action="/action"><input type="hidden" name="action" value="vote"><input type="hidden" name="id" value="'+f.id+'"><p>Choose at least one automatic option:</p>'+f.options.map(t=>'<label class="option"><input type="checkbox" name="slot" value="'+t+'" '+((f.votes[u]||[]).includes(t)?"checked":"")+'> '+date(t)+'</label>').join("")+'<button>Save choices</button></form>'}
-          if(f.scheduled&&now>=f.scheduled-10*MIN&&now<=f.scheduled+15*MIN){body+='<p>Check-in: '+USERS.map(p=>esc(p)+": "+(f.ready[p]?"ready":"not ready")).join(" · ")+'</p>';if(!f.ready[u])body+=btn("ready",f.id,"I am ready");if(USERS.every(p=>f.ready[p]))body+=btn("challenge",f.id,"Create rated 15+15 challenge")}
+          if(f.scheduled&&now>=f.scheduled-10*MIN&&now<=f.scheduled+15*MIN){body+='<p>Check-in: '+USERS.map(p=>esc(p)+": "+(f.ready[p]?"ready":"not ready")).join(" · ")+'</p>';if(!f.ready[u])body+=btn("ready",f.id,"I am ready — allow this game to start");if(USERS.every(p=>f.ready[p]))body+=btn("challenge",f.id,"Create rated 15+15 challenge")}
         }
         body+='</section>';
       }
@@ -108,7 +108,7 @@ export class Pilot{
   serial(fn){const p=this.queue.then(fn,fn);this.queue=p.catch(()=>{});return p}
   async fetch(r){return this.serial(()=>this.handle(r))}
   async alarm(){return this.serial(async()=>{const s=await this.store.get("pilot")||fresh();await this.sync(s);tick(s,Date.now());await this.save(s)})}
-  async save(s){await this.store.put("pilot",s);if(s.start&&!s.closed){const end=s.start+7*DAY;if(Date.now()<end||s.fixtures.some(f=>f.game&&!f.result))await this.store.setAlarm(Date.now()+2*MIN);else await this.store.deleteAlarm()}else await this.store.deleteAlarm()}
+  async save(s){await this.store.put("pilot",s);if(s.start&&!s.closed){const end=s.start+7*DAY;if(Date.now()<end||s.fixtures.some(f=>f.game&&!f.result&&Date.now()<end+DAY)){const current=await this.store.getAlarm();if(current===null||current<=Date.now())await this.store.setAlarm(Date.now()+2*MIN)}else await this.store.deleteAlarm()}else await this.store.deleteAlarm()}
   async sync(s){
     if(Date.now()<s.backoff)return;
     for(const f of s.fixtures){
@@ -116,7 +116,7 @@ export class Pilot{
       try{
         const r=await api("/game/export/"+f.game.id+"?moves=false&clocks=false");
         if(r.status===429){s.backoff=Date.now()+2*MIN;return}
-        if(r.status===404)continue;
+        if(r.status===404){if(!f.game.accepted&&Date.now()>f.game.created+2*MIN)f.note="Challenge may have expired. The pilot will not create a duplicate without confirmed cancellation.";continue}
         if(!r.ok){f.note="Lichess result lookup temporarily unavailable.";continue}
         const g=await r.json(),v=validateGame(f,g);
         if(v==="mismatch"||v==="unknown"){f.note="Unexpected game data: no result accepted. Pilot review required.";f.game.seen=true;continue}
@@ -172,7 +172,7 @@ export class Pilot{
         assert(f&&!f.result,"Fixture is not open.");
         const opp=u===f.white?f.black:f.white;
         if(action==="cancel"){
-          assert(f.game&&f.game.by===u&&!f.game.seen&&!f.pending,"Only the creator may cancel an unaccepted challenge.");
+          assert(f.game&&f.game.by===u&&!f.game.seen&&!f.game.accepted&&!f.pending,"Only the creator may cancel an unaccepted challenge.");
           assert(now>=s.backoff,"Lichess rate limit: try again later.");
           const c=await api("/api/challenge/"+f.game.id+"/cancel",session.token,{});
           if(c.status===429)s.backoff=now+2*MIN;
@@ -198,7 +198,7 @@ export class Pilot{
             if(common){assert(!fixtureConflict(s,f,common),"Slot conflict; choose a mutual alternative.");f.scheduled=common;f.ready={};f.options=[];f.proposal=null;f.note=""}
           }else if(action==="ready"){
             assert(f.scheduled&&now>=f.scheduled-10*MIN&&now<=f.scheduled+15*MIN,"Check-in opens ten minutes before the agreed time.");
-            f.ready[u]=now;
+            f.ready[u]=now; f.readySession={...(f.readySession||{}),[u]:sid};
           }else if(action==="challenge"){
             assert(f.scheduled&&now>=f.scheduled-10*MIN&&now<=f.scheduled+15*MIN&&USERS.every(p=>f.ready[p]),"Both players must check in within the playing window.");
             assert(now>=s.backoff,"Lichess rate limit: try again later.");
@@ -211,7 +211,12 @@ export class Pilot{
             assert(response.ok,"Challenge outcome uncertain; no duplicate will be issued.");
             const result=await response.json(),id=result.challenge?.id||result.id;
             assert(typeof id==="string"&&/^[A-Za-z0-9]{8}$/.test(id),"Challenge ID not confirmed; no duplicate will be issued.");
-            f.game={id,by:u,created:now,seen:false};f.pending=false;f.note="";
+            f.game={id,by:u,created:now,seen:false,accepted:false};f.pending=false;f.note="";await this.save(s);
+            // Both explicit check-ins consent to creating and accepting this fixture only.
+            const opponentSession=await this.store.get("session:"+f.readySession?.[opp]);
+            if(opponentSession?.user===opp&&opponentSession.expires>Date.now()){
+              try{const accepted=await api("/api/challenge/"+id+"/accept",opponentSession.token,{});if(accepted.status===429)s.backoff=Date.now()+2*MIN;if(accepted.ok){f.game.accepted=true;f.note="Challenge accepted. Open the game on Lichess."}else f.note="Automatic acceptance failed; open the Lichess link promptly or cancel the challenge if possible."}catch{f.note="Acceptance outcome uncertain. Open the tracked Lichess link; no duplicate will be created."}
+            }else f.note="Opponent session expired. Open the tracked challenge on Lichess promptly.";
           }else throw new Error("Unknown action.");
         }
       }
