@@ -65,7 +65,7 @@ async function api(path,token,body){
   if(token)h.Authorization="Bearer "+token;
   return fetch(LICHESS+path,{method:body===undefined?"GET":"POST",headers:h,body:body===undefined?undefined:new URLSearchParams(body),signal:AbortSignal.timeout(12000),redirect:"manual"});
 }
-function page(s,u,notice=""){
+function page(s,u,notice="",csrf=""){
   const date=t=>t?'<time datetime="'+new Date(t).toISOString()+'">'+esc(new Date(t).toISOString().replace("T"," ").slice(0,16))+" UTC</time>":"Not set";
   const btn=(action,id,label,extra="")=>'<form method="post" action="/action"><input type="hidden" name="action" value="'+action+'"><input type="hidden" name="id" value="'+esc(id)+'">'+extra+'<button>'+esc(label)+'</button></form>';
   let body='<p class="small">Private functional test · Two games · Rated 15+15 antichess · Not part of the official league.</p>';
@@ -101,6 +101,7 @@ function page(s,u,notice=""){
       body+='<p><a class="button" href="/">Refresh status</a></p>';
     }
   }
+  if(u&&csrf)body=body.replaceAll('<input type="hidden" name="action"','<input type="hidden" name="csrf" value="'+esc(csrf)+'"><input type="hidden" name="action"');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FINLIP · Antichess Pilot 0</title><style>:root{color-scheme:light dark}body{font:16px/1.55 system-ui,sans-serif;margin:0;padding:20px;background:Canvas;color:CanvasText}main{max-width:700px;margin:auto}section{border:1px solid GrayText;border-radius:12px;padding:16px;margin:16px 0}h1{font-size:28px;line-height:1.15}h2{font-size:20px;margin:0 0 10px}.small{opacity:.75;font-size:14px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}form{margin:10px 0}button,.button{font:inherit;display:inline-block;border:1px solid GrayText;border-radius:7px;background:ButtonFace;color:ButtonText;padding:10px 14px;text-decoration:none;cursor:pointer}input[type=datetime-local]{display:block;font:inherit;max-width:100%;padding:10px;margin:6px 0}.option{display:block;padding:10px 0}.notice{border-left:4px solid #bb8b34;padding:8px 12px}table{width:100%;border-collapse:collapse}td,th{text-align:left;border-bottom:1px solid GrayText;padding:7px}time{white-space:normal}</style></head><body><main><p><a href="https://finlip.github.io/">FINLIP</a></p><h1>Antichess League · Pilot 0</h1>'+body+'</main><script>document.querySelectorAll("time").forEach(t=>{const d=new Date(t.dateTime);t.textContent=d.toLocaleString([],{dateStyle:"medium",timeStyle:"short"})+" (local)";t.title=d.toISOString()});</script></body></html>';
 }
 export class Pilot{
@@ -135,6 +136,7 @@ export class Pilot{
     const s=await this.store.get("pilot")||fresh(), sid=cookie(r,COOKIE);
     let session=/^[a-f0-9]{64}$/.test(sid)?await this.store.get("session:"+sid):null;
     if(session&&session.expires<now){await this.store.delete("session:"+sid);session=null}
+    if(session&&!session.csrf){session.csrf=rand();await this.store.put("session:"+sid,session)}
     const u=session?.user;
     if(r.method==="GET"&&url.pathname==="/login"){
       const verifier=rand(),state=rand(),flow=rand(),digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier)));
@@ -154,15 +156,18 @@ export class Pilot{
         const token=(await tokenResponse.json()).access_token;assert(typeof token==="string","Lichess token missing.");
         const accountResponse=await api("/api/account",token);assert(accountResponse.ok,"Could not verify Lichess identity.");
         const account=await accountResponse.json(),user=String(account.id||"").toLowerCase();assert(USERS.includes(user),"This account is not invited to Pilot 0.");
-        const id=rand();await this.store.put("session:"+id,{user,token,expires:now+8*DAY});if(session)await this.store.delete("session:"+sid);await this.wakeBy(now+8*DAY);
+        const id=rand();await this.store.put("session:"+id,{user,token,csrf:rand(),expires:now+8*DAY});if(session)await this.store.delete("session:"+sid);await this.wakeBy(now+8*DAY);
         return redirect("/",[setCookie(FLOW,"",0),setCookie(COOKIE,id,8*86400)]);
       }catch(e){return html(page(s,null,e.message),400)}
     }
-    if(r.method==="GET"&&url.pathname==="/"){if(u){tick(s,now);await this.save(s)}return html(page(s,u))}
+    if(r.method==="GET"&&url.pathname==="/"){if(u){tick(s,now);await this.save(s)}return html(page(s,u,"",session?.csrf))}
     if(r.method!=="POST"||url.pathname!=="/action")return html("Not found",404);
-    if(r.headers.get("Origin")!==url.origin||!u)return html("Sign in and submit from the pilot page.",403);
+    if(!u)return html(page(s,null,"Your sign-in session is missing or expired. Sign in again."),403);
+    const origin=r.headers.get("Origin");
+    if(origin&&origin!=="null"&&origin!==url.origin)return html(page(s,u,"Cross-site submission rejected. Reopen the pilot homepage.",session.csrf),403);
     try{
       const data=await r.formData(),action=data.get("action");
+      assert(typeof data.get("csrf")==="string"&&data.get("csrf")===session.csrf,"Form security token missing or expired. Reopen the pilot homepage and try again.");
       if(action==="logout"){await this.store.delete("session:"+sid);return redirect("/",[setCookie(COOKIE,"",0)])}
       tick(s,now);
       if(action==="join"){
@@ -223,7 +228,7 @@ export class Pilot{
         }
       }
       tick(s,Date.now());await this.save(s);return redirect("/");
-    }catch(e){await this.save(s);return html(page(s,u,e.message),400)}
+    }catch(e){await this.save(s);return html(page(s,u,e.message,session.csrf),400)}
   }
 }
 export default {fetch(r,env){return env.PILOT.get(env.PILOT.idFromName("pilot-0")).fetch(r)}};
