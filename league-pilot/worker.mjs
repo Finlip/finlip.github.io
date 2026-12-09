@@ -63,7 +63,7 @@ function validateGame(f,g){
 async function api(path,token,body){
   const h={Accept:"application/json"};
   if(token)h.Authorization="Bearer "+token;
-  return fetch(LICHESS+path,{method:body===undefined?"GET":"POST",headers:h,body:body===undefined?undefined:new URLSearchParams(body),signal:AbortSignal.timeout(12000),redirect:"error"});
+  return fetch(LICHESS+path,{method:body===undefined?"GET":"POST",headers:h,body:body===undefined?undefined:new URLSearchParams(body),signal:AbortSignal.timeout(12000),redirect:"manual"});
 }
 function page(s,u,notice=""){
   const date=t=>t?'<time datetime="'+new Date(t).toISOString()+'">'+esc(new Date(t).toISOString().replace("T"," ").slice(0,16))+" UTC</time>":"Not set";
