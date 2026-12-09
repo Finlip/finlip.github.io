@@ -1,12 +1,14 @@
 'use strict';
 // Project 100 streak selection and calendar aggregation. Distances in metres; elapsed seconds; IST dates represented as local calendar coordinates.
-function buildProject100Streaks(live, archive) {
+function buildProject100Streaks(live, archive, thresholdKm = 100) {
+  if (![50,80,100,120,135,150,160].includes(thresholdKm)) throw Error('Unsupported weekly threshold');
+  const thresholdM=thresholdKm*1000;
   const DAY=86400,WEEK=7*DAY;
   const sec=s=>Date.parse(s+'T00:00:00Z')/1000;
   const iso=s=>new Date(s*1000).toISOString().slice(0,10);
   const valid=w=>/^\d{4}-\d{2}-\d{2}$/.test(w.startDate)&&Number.isFinite(sec(w.startDate))&&new Date(sec(w.startDate)*1000).getUTCDay()===1&&w.durationSec===WEEK&&Number.isFinite(w.totalM)&&w.totalM>=0&&Number.isFinite(w.observedSec)&&w.observedSec>=0&&w.observedSec<=WEEK&&typeof w.complete==='boolean'&&w.complete===(w.observedSec===WEEK)&&Array.isArray(w.points)&&w.points.length&&w.points.every((p,i)=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&(!i||p[0]>w.points[i-1][0]))&&w.points[0][0]===0&&w.points.at(-1)[0]===w.observedSec;
   const hist=archive?.weeks??[];
-  if(!Array.isArray(hist)||!hist.every(w=>valid(w)&&w.complete&&w.totalM>=100000)||!Array.isArray(live)||!live.every(valid))throw Error('Invalid Project 100 week data');
+  if(!Array.isArray(hist)||!hist.every(w=>valid(w)&&w.complete&&w.totalM>=50000)||!Array.isArray(live)||!live.every(valid))throw Error('Invalid Project 100 week data');
   const combined=new Map(hist.map(w=>[w.startDate,w]));
   live.forEach(w=>combined.set(w.startDate,w));
   const ws=[...combined.values()].sort((a,b)=>a.startDate.localeCompare(b.startDate));
@@ -48,7 +50,7 @@ function buildProject100Streaks(live, archive) {
     const w=ws[i],prev=group.at(-1);
     if(prev&&sec(w.startDate)!==sec(prev.startDate)+WEEK)finish();
     if(!w.complete){if(i===ws.length-1&&live.at(-1)?.startDate===w.startDate)finish(w);else finish();continue;}
-    if(w.totalM>=100000)group.push(w);else finish();
+    if(w.totalM>=thresholdM)group.push(w);else finish();
   }
   finish();
   return out.reverse();
