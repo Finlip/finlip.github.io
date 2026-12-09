@@ -61,7 +61,7 @@ function validateGame(f,g){
   return ["draw","stalemate"].includes(g.status)?[.5,.5]:"unknown";
 }
 async function api(path,token,body){
-  const h={Accept:"application/json"};
+  const h={Accept:"application/json","User-Agent":"FINLIP-Antichess-League/0.1 (https://finlip.github.io/antichess-league-2027.html)"};
   if(token)h.Authorization="Bearer "+token;
   return fetch(LICHESS+path,{method:body===undefined?"GET":"POST",headers:h,body:body===undefined?undefined:new URLSearchParams(body),signal:AbortSignal.timeout(12000),redirect:"manual"});
 }
@@ -118,16 +118,16 @@ export class Pilot{
       if(!f.game||f.result)continue;
       try{
         const r=await api("/game/export/"+f.game.id+"?moves=false&clocks=false");
-        if(r.status===429){s.backoff=Date.now()+2*MIN;return}
+        if(r.status===429){s.backoff=Date.now()+2*MIN;f.note="Lichess API rate limit (HTTP 429). Retrying automatically after a pause.";return}
         if(r.status===404){if(!f.game.accepted&&Date.now()>f.game.created+2*MIN)f.note="Challenge may have expired. The pilot will not create a duplicate without confirmed cancellation.";continue}
-        if(!r.ok){f.note="Lichess result lookup temporarily unavailable.";continue}
-        const g=await r.json(),v=validateGame(f,g);
+        if(!r.ok){f.note="Lichess result lookup temporarily unavailable (HTTP "+r.status+"). Retrying automatically.";continue}
+        let g;try{g=await r.json()}catch{f.note="Lichess returned a non-JSON game response (HTTP "+r.status+"). Retrying automatically.";continue}const v=validateGame(f,g);
         if(v==="mismatch"||v==="unknown"){f.note="Unexpected game data: no result accepted. Pilot review required.";f.game.seen=true;continue}
         f.game.seen=true;
         if(v==="ongoing"){f.note="Verified game in progress.";continue}
         if(v==="aborted"){f.history.push({id:f.game.id,status:"aborted"});f.game=null;f.note="Aborted game not counted; arrange a replacement.";continue}
         if(Array.isArray(v)){finish(f,v[0],v[1],"Verified Lichess result",Date.now());f.note=""}
-      }catch{f.note="Lichess result lookup temporarily unavailable."}
+      }catch(e){f.note="Lichess result lookup temporarily unavailable ("+(e?.name==="TimeoutError"||e?.name==="AbortError"?"request timeout":"network/runtime error") +"). Retrying automatically.";console.warn("Pilot game export failed",f.game.id,e?.name,String(e?.message||"").slice(0,200))}
     }
   }
   async handle(r){
