@@ -1,0 +1,48 @@
+# FINLIP Interactive — agreed requirements
+
+Status: development only; no public launch until acceptance tests pass and the owner approves release.
+
+## Product principles
+
+- FINLIP remains free, advertisement-free and accessible without registration.
+- Registration is optional and only establishes a persistent identity; no extra rights, content, tools or preferential treatment.
+- All reader messages are private by default, addressed to FINLIP's owner, not other readers.
+- Every message has its own publication permission: private, may publish anonymously, or may publish with the reader's chosen attribution.
+- Permission is not a promise of publication. The owner may read, reply, publish where permitted, ignore, archive, delete or unpublish. No obligation to read, acknowledge, reply or publish.
+- Anonymous publication must omit identity and identifying details; substantial edits require contributor agreement. Email and other private contact details never appear publicly.
+- Guest and registered readers can submit articles; contributors retain copyright and grant non-exclusive publication permission by mutual agreement.
+- No public member hierarchy or direct reader-to-reader messaging. An asserted name, verified contact and independently confirmed identity are distinct.
+- One coordinated release with the approved announcement article; no feature creep.
+
+## Launch scope
+
+1. Reusable “Have something to say?” interface across content pages; page context captured automatically.
+2. Private submission and reply workflows for guests and account holders with equivalent functionality; secure guest access, optional sign-in and manual identity confirmation.
+3. Central owner-only moderation inbox, publication controls, article submissions and withdrawal requests.
+4. Public correspondence and contributions with permanent URLs and permitted attribution only.
+5. Native share where available, copy-link and platform fallbacks; canonical URLs and page-specific Open Graph metadata.
+6. GoatCounter page and event tracking: share-option clicks, successful clipboard copies, native share invocation/results where supported, and attributable referral visits. Never claim to count all completed shares or private sharing. No personal data, private tokens or message text in analytics.
+7. Accessible privacy notice, retention/deletion policy, export and recovery procedure.
+8. Automated publication checks and end-to-end acceptance tests. Release only after owner approval.
+
+## Provisional architecture
+
+Keep GitHub Pages for public content. Evaluate Cloudflare Workers, D1 and Turnstile on the free plan; confirm current limits, account setup, authentication, email delivery and admin access before deployment. No paid services without explicit owner approval. No secrets or private submissions in GitHub (including non-main branches); this repository is public. Use synthetic test data only. Keep the edited launch announcement in its existing private drafting location until approved release.
+
+## Security and acceptance gates
+
+- Server-side owner authorization and per-conversation access checks; deny by default. Guest access credentials must be high entropy, scoped, revocable and never included in public URLs or analytics.
+- Enforce publication consent server-side, including after changes or withdrawal. Never expose private fields in public API responses. Verify that anonymous output contains no identifying details before publication.
+- Protect against injection, XSS, CSRF where applicable, spam, abuse and excessive requests. Use parameterized SQL and safe text rendering. Secure session and authentication flows; do not invent password handling.
+- Test all three consent states, guest/account parity, impersonation handling, private replies, unauthorized access, publish/unpublish and deletion/export. Use a staging backend with no real reader data.
+- Check mobile and desktop usability, keyboard access, no broken links, no duplicate page tracking, valid canonical/preview metadata and live tracking after release.
+- Test failure behavior when the backend or free quota is unavailable. Never silently lose a submission or claim success on failure.
+- Check publishing configuration before deploying; do not assume a branch is private or a staging site is access-controlled.
+
+## Initial audit (2026-12-15)
+
+Source inspection found GoatCounter present on the homepage, memoir, Backyard Ultra, sub-three and Nepal cricket pages. Project 100 lacks a tracking tag in its head; investigate indirect tracking before changing it. Backyard Ultra and Project 100 lacked native share and Open Graph tags in the sampled source; sub-three has native share but no Open Graph tags; Nepal cricket has both. This is a sample, not a complete site audit or live analytics test.
+
+## Next development step
+
+Inventory public HTML pages and existing admin/authentication code, confirm publishing configuration, then implement and test a reusable sharing/analytics component on the development branch. Verify the existing tracking behavior rather than adding duplicate tracking. Design the private API and data model separately before enabling any reader submission.
