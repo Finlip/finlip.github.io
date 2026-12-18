@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9f5e9"><meta name="description" content="A gentle bridge-crossing puzzle from FINLIP. Explore the mathematics of paths, one bridge at a time."><title>Bridge Hopper · FINLIP</title>
+<style>
+:root{color-scheme:light;--ink:#203b3b;--deep:#154c53;--water:#d5eff1;--sand:#fff3c7;--green:#478a65;--green2:#246b53;--white:#fffdf6;--line:#b4d6d1}*{box-sizing:border-box}body{margin:0;background:#edf6ed;color:var(--ink);font:16px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:520px;margin:auto;padding:10px 14px 28px}header{display:flex;align-items:center;justify-content:space-between;margin:2px 0 13px}header a{font-size:19px;font-weight:950;letter-spacing:-1px;text-decoration:none;color:var(--deep)}header span{font-size:13px;color:#466568;font-weight:700}h1{font-size:clamp(28px,8vw,42px);letter-spacing:-.055em;margin:0;line-height:1.05;color:var(--deep)}.intro{margin:5px 0 13px;font-size:15px;font-weight:600}.game{background:var(--white);border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:0 8px 28px #1a615613}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 15px 7px}.level{font-size:18px;font-weight:850}.count{color:var(--green2);font-size:14px;font-weight:750}.progress{height:8px;margin:0 15px 12px;border-radius:10px;background:#d7e6dc;overflow:hidden}.progress>div{height:100%;width:0;background:var(--green);border-radius:10px;transition:width .2s}.board{position:relative;width:calc(100% - 20px);margin:auto;aspect-ratio:1;border-radius:18px;background:radial-gradient(ellipse at 22% 25%,#e7f8f5 0%,transparent 31%),repeating-linear-gradient(150deg,#ffffff25 0 3px,transparent 3px 35px),var(--water);overflow:hidden;isolation:isolate;touch-action:manipulation}.bridge{position:absolute;height:15px;transform-origin:0 50%;background:repeating-linear-gradient(90deg,#b77544 0 3px,#e1b981 3px 11px);border:2px solid #a76b3d;border-radius:6px;box-shadow:0 3px 0 #287b8330;pointer-events:none;z-index:1}.bridge.used{background:repeating-linear-gradient(90deg,#438d69 0 3px,#99d6a3 3px 11px);border-color:#367858}.bridge.hint{outline:3px solid #f2aa38;outline-offset:2px}.island{cursor:pointer;position:absolute;transform:translate(-50%,-50%);width:clamp(48px,14vw,63px);height:clamp(48px,14vw,63px);border:2px solid #f7e5a6;border-radius:50%;background:#fff3c7;box-shadow:0 4px 0 #accb9b,0 0 0 5px #f7f2cb77;font-size:25px;display:grid;place-items:center;padding:0;color:var(--ink);z-index:2;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.island.available{border:3px solid #43886a;background:#fff5ca;box-shadow:0 4px 0 #80ad8d,0 0 0 5px #69aa8738}.island.current{background:#fce28c;border:3px solid #b87627;box-shadow:0 4px 0 #c3a64b,0 0 0 5px #f4b84a50;z-index:3}.island.hint{outline:4px solid #f2aa38;outline-offset:5px}.island:focus-visible,button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #2355b5;outline-offset:3px}.island[aria-disabled=true]{opacity:.85}.message{min-height:49px;display:flex;align-items:center;justify-content:center;text-align:center;padding:9px 14px;font-size:15px;font-weight:750}.tools{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;padding:0 10px 10px}button,select{font:inherit;font-weight:750;cursor:pointer;color:var(--ink)}.tools button,.next{border:1px solid #a8c9be;border-radius:12px;min-height:44px;background:#ecf5ed;padding:8px 3px;touch-action:manipulation}.tools button:disabled{opacity:.45;cursor:default}.next{display:block;width:calc(100% - 20px);margin:0 10px 12px;background:#276c53;color:white;border-color:#276c53;font-size:18px;min-height:49px}.next[hidden]{display:none}.levelnav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:15px 0 18px}.levelnav label{font-size:14px;font-weight:700}.levelnav select{background:white;border:1px solid var(--line);border-radius:8px;padding:7px 12px;max-width:65%}.story{border-top:1px solid var(--line);padding-top:15px;color:#496464;font-size:14px}.story h2{font-size:18px;color:var(--deep);margin:0 0 5px}.story p{margin:0 0 9px}.story details{margin-top:12px}.story summary{font-weight:750;color:var(--deep);cursor:pointer}.story details p{margin-top:7px}.island:active{scale:.97}.spark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:50px;z-index:5;pointer-events:none;animation:pop .7s ease-out forwards}@keyframes pop{0%{opacity:0;scale:.5}30%{opacity:1;scale:1.3}100%{opacity:0;translate:0 -70px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.spark{display:none}}@media(max-width:360px){main{padding:8px 9px 24px}.island{width:45px;height:45px;font-size:22px}.intro{font-size:14px}.tools button{font-size:13px}}
+</style></head><body><main>
+<header><a href="index.html" aria-label="FINLIP home">FINLIP<span style="color:#be5036">.</span></a><span>Play · Paths &amp; patterns</span></header>
+<h1>Bridge Hopper 🐸</h1><p class="intro">Help the frog cross every bridge just once. Tap an island to hop!</p>
+<section class="game" aria-label="Bridge Hopper game">
+<div class="top"><div class="level" id="level">Level 1</div><div class="count" id="count">0 / 1 bridges</div></div><div class="progress" role="progressbar" aria-label="Bridges crossed" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" id="progress"><div id="fill"></div></div>
+<div class="board" id="board" aria-label="Puzzle islands"></div><div class="message" id="message" role="status" aria-live="polite"></div>
+<div class="tools"><button id="undo" type="button">↶ Undo</button><button id="hint" type="button">💡 Hint</button><button id="restart" type="button">↻ Try again</button></div>
+<button class="next" id="next" type="button" hidden>Next adventure →</button></section>
+<div class="levelnav"><label for="choose">Choose a level</label><select id="choose"></select></div>
+<section class="story"><h2>Six hours, six years</h2><p>What do you make for a six-year-old on a six-hour bus journey? A world of little islands to explore, one bridge at a time.</p><p>There are 60 gentle adventures. No timer, no lives to lose and no hurry.</p><details><summary>There's mathematics hiding here!</summary><p>These islands and bridges form a graph. A walk that crosses each bridge exactly once is called an Euler trail. The fun is discovering how paths and loops fit together — no arithmetic needed.</p></details></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), TOTAL=60, SIZE=4;
+const fixed=[
+[5,6],[5,9],[4,5,6],[5,6,10],[1,5,6,7],[4,5,9,10],
+[0,4,5,9],[5,6,10,9,5],[1,5,6,10,11],[4,5,6,10,9]
+];
+function key(a,b){return a<b?a+'-'+b:b+'-'+a}
+function neighbors(n){let a=[];if(n%SIZE>0)a.push(n-1);if(n%SIZE<SIZE-1)a.push(n+1);if(n>=SIZE)a.push(n-SIZE);if(n<SIZE*(SIZE-1))a.push(n+SIZE);return a}
+function rng(seed){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
+function generated(l){
+ const length=5+Math.floor((l-11)/4), rand=rng(l*193939+20);let best=[];
+ for(let attempt=0;attempt<600;attempt++){
+  let trail=[Math.floor(rand()*16)],used=new Set();
+  while(trail.length<=length){let a=trail[trail.length-1],n=neighbors(a).filter(b=>!used.has(key(a,b)));if(!n.length)break;let b=n[Math.floor(rand()*n.length)];used.add(key(a,b));trail.push(b)}
+  if(trail.length>best.length)best=trail;
+  if(trail.length===length+1){const unique=new Set(trail).size;if(l<21||unique<trail.length)return trail}
+ }
+ return best;
+}
+function make(l){const trail=l<=fixed.length?fixed[l-1]:generated(l), nodes=[...new Set(trail)],edges=trail.slice(1).map((b,i)=>[trail[i],b]);return {nodes,edges,start:trail[0],trail}}
+function canFinish(at,remaining){
+ if(!remaining.length)return true;
+ const adj=new Map();for(const [a,b] of remaining){if(!adj.has(a))adj.set(a,[]);if(!adj.has(b))adj.set(b,[]);adj.get(a).push(b);adj.get(b).push(a)}
+ if(!adj.has(at))return false;
+ let odd=[...adj].filter(([,v])=>v.length%2).map(([n])=>n);
+ if(odd.length!==0&&(odd.length!==2||!odd.includes(at)))return false;
+ let seen=new Set([at]),stack=[at];while(stack.length){for(const n of adj.get(stack.pop()))if(!seen.has(n)){seen.add(n);stack.push(n)}}
+ return seen.size===adj.size;
+}
+function getSaved(){try{return Math.max(1,Math.min(TOTAL,Number(localStorage.getItem('finlip.bridgehopper.level'))||1))}catch{return 1}}
+function save(l){try{localStorage.setItem('finlip.bridgehopper.level',String(l))}catch{}}
+let lv=getSaved(), puzzle, history=[], used=new Set(), current, suggested=null, previousMessage='', nodesEl=new Map(), edgesEl=new Map();
+const board=$('board'), select=$('choose');
+for(let i=1;i<=TOTAL;i++){let opt=document.createElement('option');opt.value=i;opt.textContent='Level '+i;select.append(opt)}
+function say(msg){$('message').textContent=msg}
+function available(){return puzzle.edges.filter(([a,b])=>!used.has(key(a,b))&&(a===current||b===current)).map(([a,b])=>a===current?b:a)}
+function layout(){
+ board.replaceChildren();nodesEl.clear();edgesEl.clear();
+ let xs=puzzle.nodes.map(n=>n%SIZE),ys=puzzle.nodes.map(n=>Math.floor(n/SIZE)),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),span=Math.max(maxX-minX,maxY-minY,1),step=Math.min(48,70/span);
+ const point=n=>[50+((n%SIZE)-(minX+maxX)/2)*step,50+(Math.floor(n/SIZE)-(minY+maxY)/2)*step];
+ for(const [a,b] of puzzle.edges){let [x,y]=point(a),[x2,y2]=point(b),el=document.createElement('div');el.className='bridge';el.style.left=x+'%';el.style.top=y+'%';el.style.width=Math.hypot(x2-x,y2-y)+'%';el.style.transform='translateY(-50%) rotate('+Math.atan2(y2-y,x2-x)*180/Math.PI+'deg)';board.append(el);edgesEl.set(key(a,b),el)}
+ for(const n of puzzle.nodes){let [x,y]=point(n),el=document.createElement('button');el.type='button';el.className='island';el.style.left=x+'%';el.style.top=y+'%';el.addEventListener('click',()=>hop(n));board.append(el);nodesEl.set(n,el)}
+}
+function update(){
+ const options=available(),won=used.size===puzzle.edges.length;
+ $('level').textContent='Level '+lv+' of '+TOTAL;$('count').textContent=used.size+' / '+puzzle.edges.length+' bridges';
+ $('fill').style.width=(used.size/puzzle.edges.length*100)+'%';$('progress').setAttribute('aria-valuemax',puzzle.edges.length);$('progress').setAttribute('aria-valuenow',used.size);
+ for(const [k,el] of edgesEl){el.classList.toggle('used',used.has(k));el.classList.toggle('hint',suggested!==null&&k===key(current,suggested))}
+ for(const [n,el] of nodesEl){let here=n===current,can=options.includes(n);el.className='island'+(here?' current':'')+(can?' available':'')+(n===suggested?' hint':'');el.textContent=here?'🐸':'🌱';el.setAttribute('aria-label',(here?'Frog on ':can?'Hop to ':'Island ')+(puzzle.nodes.indexOf(n)+1));el.setAttribute('aria-disabled',String(!can));}
+ $('undo').disabled=!history.length;$('hint').disabled=won;$('next').hidden=!won;$('next').textContent=lv===TOTAL?'Play from the beginning ↻':'Next adventure →';
+ $('choose').value=lv;
+ if(won){say(lv===TOTAL?'You explored every adventure! 🌟':'Wonderful! Every bridge crossed! 🌟');if(lv<TOTAL)save(lv+1);return}
+ if(suggested!==null){say('Try the glowing island!');return}
+ if(!options.length){say('Oops! Some bridges are still left. Try Undo.');return}
+ say(previousMessage||(history.length?'Keep hopping!':'Tap a green-rimmed island to begin.'));
+}
+function start(l,remember=true){lv=Math.max(1,Math.min(TOTAL,l));puzzle=make(lv);history=[];used=new Set();current=puzzle.start;suggested=null;previousMessage='';if(remember)save(lv);layout();update()}
+function hop(n){
+ if(n===current)return;
+ const k=key(current,n);if(!available().includes(n)){say(used.has(k)?'That bridge has already been crossed.':'Choose an island with a green rim.');return}
+ history.push(current);used.add(k);current=n;suggested=null;previousMessage='';update();
+ if(used.size===puzzle.edges.length){let star=document.createElement('span');star.className='spark';star.textContent='⭐';star.setAttribute('aria-hidden','true');board.append(star);setTimeout(()=>star.remove(),800)}
+}
+function undo(){if(!history.length)return;let prev=history.pop();used.delete(key(prev,current));current=prev;suggested=null;previousMessage='';save(lv);update()}
+function hint(){
+ const remaining=puzzle.edges.filter(([a,b])=>!used.has(key(a,b)));
+ const best=available().find(n=>canFinish(n,remaining.filter(([a,b])=>key(a,b)!==key(current,n))));
+ if(best===undefined){suggested=null;say('Try Undo once or twice, then ask for another hint.');return}
+ suggested=best;previousMessage='';update();
+}
+$('undo').onclick=undo;$('hint').onclick=hint;$('restart').onclick=()=>start(lv);$('next').onclick=()=>{start(lv===TOTAL?1:lv+1);$('message').focus?.()};select.onchange=()=>start(Number(select.value));start(lv,false);
+</script></body></html>
