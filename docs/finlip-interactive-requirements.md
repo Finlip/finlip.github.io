@@ -43,6 +43,17 @@ Keep GitHub Pages for public content. Evaluate Cloudflare Workers, D1 and Turnst
 
 Source inspection found GoatCounter present on the homepage, memoir, Backyard Ultra, sub-three and Nepal cricket pages. Project 100 lacks a tracking tag in its head; investigate indirect tracking before changing it. Backyard Ultra and Project 100 lacked native share and Open Graph tags in the sampled source; sub-three has native share but no Open Graph tags; Nepal cricket has both. This is a sample, not a complete site audit or live analytics test.
 
-## Next development step
+## Development checkpoint — 2026-12-19
 
-Inventory public HTML pages and existing admin/authentication code, confirm publishing configuration, then implement and test a reusable sharing/analytics component on the development branch. Verify the existing tracking behavior rather than adding duplicate tracking. Design the private API and data model separately before enabling any reader submission.
+- Sharing component, private-by-default correspondence schema, guest submission Worker and disabled reader form are in `finlip-interactive` only.
+- The owner moderation Worker includes inbox/detail reads, private replies, archive/reopen, reviewed consent-based publication, unpublication and conversation deletion. Its authorization requires a trusted identity adapter; the local test context is not a real Cloudflare Access integration. Never substitute an unverified header or expose the Worker without server-side authentication.
+- Run `node --test tests/admin-worker.test.mjs` (Node 22.13+). The 31 checks use real in-memory SQLite and the production migration with a simulated D1 adapter and synthetic identities; they do not verify deployment, real Cloudflare identity, rate limits or browser behavior.
+- Conversation deletion removes messages, guest access and publications, but does not erase the reader record/contact email. Account/guest data erasure and retention rules still need a distinct verified workflow. Anonymous publication still requires human review of the curated title, body and reply for indirect identifiers.
+- Before merging, reconcile development changes with the current main branch and rerun the full suite. No merge or deployment without owner approval.
+
+## Next development steps
+
+1. Implement and test actual server-side owner authentication (including JWT verification, expiry, audience, issuer and owner policy) and deployment configuration. Keep all live bindings disabled in the meantime.
+2. Build the owner inbox UI with safe text rendering, explicit action confirmations, pagination and error handling; verify against synthetic staging data only.
+3. Implement scoped guest retrieval/replies, withdrawal and optional identity; ensure authorization and consent are enforced after every change. Implement verified guest/account export and deletion, including orphaned contact records and retention policy.
+4. Complete remaining public pages, sharing/analytics metadata and privacy notice. Conduct full staging tests before presenting the release for approval.
