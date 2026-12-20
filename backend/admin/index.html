@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light"><title>FINLIP — Owner inbox</title>
+<style>
+:root{--ink:#142c36;--muted:#64767b;--line:#dce5e5;--paper:#fff;--bg:#f3f6f5;--accent:#176c62;--dark:#172f36;--danger:#a83c3c}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}button,input,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #66b2ab;outline-offset:2px}button:disabled{opacity:.45;cursor:not-allowed}.shell{min-height:100vh;display:grid;grid-template-columns:222px minmax(0,1fr)}aside{background:var(--dark);color:#ecf4f3;display:flex;flex-direction:column;padding:27px 16px;gap:24px}.brand{font-weight:800;font-size:26px;letter-spacing:.13em;padding:0 12px}.brand small{display:block;font-size:12px;font-weight:400;letter-spacing:0;color:#b1ccca;margin-top:3px}nav{display:grid;gap:4px}nav button{border:0;background:none;color:#e3eeee;display:flex;justify-content:space-between;text-align:left;padding:12px;border-radius:7px}nav button[aria-pressed=true]{background:#35575c;color:white;font-weight:650}.count{font-size:12px;color:#bad5d1}.aside-note{margin-top:auto;border-top:1px solid #456066;padding:16px 12px 0;color:#b9cecd;font-size:12px}.main{min-width:0}header{background:white;border-bottom:1px solid var(--line);padding:22px 28px;display:flex;align-items:center;justify-content:space-between;gap:12px}h1,h2,h3,p{margin:0}h1{font-size:24px;letter-spacing:-.035em}h2{font-size:21px;line-height:1.3;letter-spacing:-.025em}h3{font-size:14px}.sub{color:var(--muted);font-size:13px;margin-top:3px}.demo{background:#fff0cb;color:#785315;border:1px solid #f0d99c;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:650;white-space:nowrap}.content{padding:24px;display:grid;grid-template-columns:minmax(270px,340px) minmax(0,1fr);gap:20px;max-width:1500px;margin:auto}.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;min-width:0;overflow:hidden}.list-head{padding:17px 16px;border-bottom:1px solid var(--line);display:grid;gap:10px}.search{padding:10px 12px;width:100%;border:1px solid var(--line);border-radius:6px;background:#f8fafa;color:var(--ink)}.entry{color:var(--ink);display:block;text-align:left;width:100%;border:0;border-bottom:1px solid var(--line);border-left:3px solid transparent;background:white;padding:16px 14px;min-height:106px}.entry:hover{background:#f6faf9}.entry[aria-pressed=true]{background:#eaf4f1;border-left-color:var(--accent)}.entry-top,.spread{display:flex;align-items:center;justify-content:space-between;gap:8px}.entry-title{font-weight:700;margin:4px 0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.preview{color:var(--muted);font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.dot{width:8px;height:8px;display:inline-block;background:#248576;border-radius:50%;margin-right:5px}.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:20px;padding:3px 8px;background:#e8edee;color:#40575e}.tag.private{background:#f2ebdc;color:#71531d}.tag.anonymous,.tag.attributed,.tag.published{background:#dff2e8;color:#17644d}.tag.new{background:#e3ecf8;color:#33567f}.meta{font-size:12px;color:var(--muted)}.thread-head{padding:22px 24px;border-bottom:1px solid var(--line)}.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.section{padding:22px 24px;border-bottom:1px solid var(--line)}.thread{display:grid;gap:13px;margin-top:12px}.message{border:1px solid var(--line);border-radius:8px;padding:15px;background:#f8faf9}.message.owner{background:#eaf4f1;border-color:#c7ded7}.message p{margin-top:9px;white-space:pre-wrap;overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.btn{background:white;border:1px solid #c9d6d5;border-radius:6px;padding:8px 13px;font-weight:600;color:var(--ink)}.btn.primary{background:var(--accent);color:white;border-color:var(--accent)}.btn.danger{color:var(--danger);border-color:#e3baba}.btn:hover:not(:disabled){filter:brightness(.95)}textarea{width:100%;resize:vertical;min-height:98px;border:1px solid #c9d6d5;border-radius:7px;padding:12px;color:var(--ink);margin:12px 0;display:block}.note{font-size:12px;color:var(--muted);margin-top:8px}.moderation{background:#f7faf9;border:1px solid var(--line);border-radius:8px;padding:15px;display:grid;gap:12px}.empty{padding:40px 22px;text-align:center;color:var(--muted)}.toast{margin-top:12px;background:#e1f4ed;border:1px solid #bee3d4;padding:10px 13px;border-radius:7px;color:#175849}.hidden{display:none!important}dialog{width:min(540px,calc(100% - 28px));border:none;border-radius:12px;padding:24px;box-shadow:0 18px 70px #10272f40;color:var(--ink)}dialog::backdrop{background:#172f3680}dialog input[type=text]{width:100%;padding:9px;border:1px solid #c9d6d5;border-radius:6px;margin-top:5px}dialog label{display:block;margin-top:14px;font-weight:600}dialog textarea{margin:5px 0 0}dialog .actions{justify-content:flex-end;margin-top:20px}
+@media(max-width:900px){.shell{grid-template-columns:160px minmax(0,1fr)}.content{padding:14px;grid-template-columns:245px minmax(0,1fr);gap:12px}.thread-head,.section{padding:16px}.brand{font-size:22px}header{padding:16px}}
+@media(max-width:680px){.shell{display:block}aside{padding:12px;gap:10px}.brand{font-size:20px;padding:0}.brand small,.aside-note{display:none}nav{display:flex;overflow-x:auto;gap:4px}nav button{gap:8px;padding:7px 9px;white-space:nowrap}.content{grid-template-columns:minmax(0,1fr)}header{padding:14px}h1{font-size:20px}.demo{font-size:10px}#items{max-height:245px;overflow:auto}.entry{min-height:80px}.section{padding:17px}}
+</style></head><body>
+<div class="shell"><aside><div class="brand">FINLIP<small>Owner workspace</small></div><nav id="filters" aria-label="Conversation filters"></nav><div class="aside-note">Owner access required</div></aside>
+<main class="main"><header><div><h1>Reader inbox</h1><p class="sub" id="summary"></p></div><span class="demo">Private</span></header><div id="notice" role="status" style="padding:8px 24px;overflow-wrap:anywhere"></div>
+<div class="content"><section class="panel" aria-label="Conversations"><div class="list-head"><div class="spread"><h3 id="listTitle">All conversations</h3><span class="meta" id="listCount"></span></div><input class="search" id="search" type="search" aria-label="Search conversations" placeholder="Search previews on this page"></div><div id="items" role="group" aria-label="Conversations"></div></section>
+<section class="panel" aria-label="Selected conversation" id="details"></section></div></main></div>
+<dialog id="publishDialog"><form id="publishForm"><h2>Review public copy</h2><p class="note" id="publishConsent"></p><label>URL slug<input type="text" id="slug" required maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>Public title<input id="publicTitle" type="text" required maxlength="300"></label><label>Public text<textarea id="publicBody" required maxlength="50000"></textarea></label><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" id="reviewed" required> I have reviewed this copy for privacy and consent.</label><p class="note">Check that all identifying details have been removed for anonymous publication.</p><div class="actions"><button type="button" class="btn" id="cancelPublish">Cancel</button><button class="btn primary" type="submit">Publish</button></div></form></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const drafts=new Map();
+let rows=[],offset=0,selected='',filter='All',busy=false;
+function el(tag,cls,text){
+ const node=document.createElement(tag);
+ node.className=cls;
+ node.textContent=text??'';
+ return node;
+}
+function button(label,action,cls='btn'){
+ const b=el('button',cls,label);
+ b.type='button';
+ b.onclick=action;
+ return b;
+}
+async function api(path,data){
+ const options={credentials:'same-origin',cache:'no-store',redirect:'error',mode:'same-origin'};
+ if(data!==undefined) Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ const response=await fetch('/api/admin/'+path,options);
+ if(response.status===403 || response.status===401){
+   rows=[];selected='';$('details').replaceChildren();list();
+   throw Error('Owner sign-in required.');
+ }
+ if(response.status===409) throw Error('The record may have changed. Refresh before trying again.');
+ if(!response.ok) throw Error('Request failed. Check the record before retrying.');
+ const json=await response.json();
+ if(data!==undefined && json.ok!==true) throw Error('Change unconfirmed. Refresh before retrying.');
+ return json;
+}
+async function run(task){
+ if(busy)return;
+ busy=true;
+ const root=document.querySelector('.shell');
+ root.inert=true;
+ $('notice').textContent='Loading…';
+ try{$('notice').textContent=(await task())||''}
+ catch(e){$('notice').textContent=e.message+' Use Refresh to check the latest state.'}
+ finally{busy=false;root.inert=false}
+}
+function pages(parent,start,count,go){
+ const bar=el('div','actions');
+ if(start)bar.append(button('Previous',()=>run(()=>go(start-50))));
+ if(count===50)bar.append(button('Next',()=>run(()=>go(start+50))));
+ if(bar.childElementCount)parent.append(bar);
+}
+function list(){
+ const q=$('search').value.toLowerCase();
+ const shown=rows.filter(r=>(filter==='All'||r.state===filter.toLowerCase())&&
+   [r.preview,r.source_path,r.kind].join(' ').toLowerCase().includes(q));
+ $('listTitle').textContent=filter+' · page '+(offset/50+1);
+ $('listCount').textContent=shown.length+' shown';
+ $('items').replaceChildren();
+ for(const r of shown){
+   const b=button('',()=>run(()=>detail(r.id)),'entry');
+   b.setAttribute('aria-pressed',String(selected===r.id));
+   b.append(el('span','tag',r.state),el('span','entry-title',r.source_path),el('span','preview',r.preview));
+   $('items').append(b);
+ }
+ if(!shown.length)$('items').append(el('p','empty','No matches on this page.'));
+ pages($('items'),offset,rows.length,load);
+}
+async function load(start=0){
+ const result=await api('inbox?offset='+start);
+ if(!Array.isArray(result.conversations))throw Error('Inbox unavailable.');
+ rows=result.conversations;offset=start;selected='';
+ $('details').replaceChildren(el('p','empty','Select a conversation.'));
+ list();
+}
+async function detail(id,start=0){
+ const path='conversations/'+encodeURIComponent(id);
+ const {conversation:c,messages}=await api(path+'?offset='+start);
+ if(c?.id!==id||!Array.isArray(messages))throw Error('Conversation unavailable.');
+ selected=id;list();
+ const d=$('details'),head=el('div','thread-head');
+ head.append(el('h2','',c.source_path),el('p','sub',c.kind+' · '+c.state+' · '+c.created_at+' UTC'));
+ if(c.contact_email)head.append(el('p','note',c.contact_email+(c.email_verified_at?' (verified email)':' (unverified email)')));
+ d.replaceChildren(head);
+ const thread=el('div','section thread');
+ for(const m of messages){
+   const owner=m.sender==='owner';
+   const card=el('div',owner?'message owner':'message');
+   card.append(el('strong','',owner?'You':m.chosen_name||'Reader'),el('div','meta',m.created_at+' UTC · '+(m.withdrawn_at?'Withdrawn':m.permission)));
+   if(m.title)card.append(el('h3','',m.title));
+   card.append(el('p','',m.body));
+   if(m.published_slug)card.append(button('Unpublish '+m.published_slug,()=>{
+     if(confirm('Remove this public copy?'))run(()=>change('messages/'+m.id+'/unpublish',{}));
+   }));
+   else if(!owner&&!m.withdrawn_at&&['anonymous','attributed'].includes(m.permission))
+     card.append(button('Review for publication',()=>review(m,change)));
+   thread.append(card);
+ }
+ pages(thread,start,messages.length,n=>detail(id,n));
+ d.append(thread);
+ const form=el('div','section'),input=el('textarea','');
+ input.placeholder='Write a private reply';input.maxLength=50000;input.value=drafts.get(id)||'';
+ input.setAttribute('aria-label','Private reply');
+ input.oninput=()=>drafts.set(id,input.value);
+ const actions=el('div','actions');
+ actions.append(button('Send private reply',()=>{
+   const body=input.value.trim();
+   if(body)run(()=>change(path+'/reply',{body}));
+ },'btn primary'));
+ for(const state of ['open','archived'])if(c.state!==state)
+   actions.append(button(state==='open'?'Mark open':'Archive',()=>run(()=>change(path+'/state',{state}))));
+ actions.append(button('Delete',()=>{
+   if(confirm('Permanently delete this conversation, replies and public copies?'))run(()=>change(path+'/delete',{confirm:true}));
+ },'btn danger'));
+ form.append(input,actions);d.append(form);
+ async function change(route,data){
+   await api(route,data);
+   const deleted=route.endsWith('/delete');
+   if(deleted||route.endsWith('/reply'))drafts.delete(id);
+   if($('publishDialog').open)$('publishDialog').close();
+   d.replaceChildren();
+   try{
+     await load(offset);
+     if(!deleted)await detail(id,start);
+   }catch{return 'Change saved. Refresh to reload the inbox.'}
+   return 'Change saved.';
+ }
+}
+function review(m,change){
+ $('publishForm').reset();
+ $('publishConsent').textContent=m.permission==='anonymous'?'Anonymous reader':'Attribution · '+m.chosen_name;
+ $('publicTitle').value=m.title||'';
+ $('publicBody').value=m.body;
+ $('publishForm').onsubmit=e=>{
+   e.preventDefault();
+   if(!$('reviewed').checked)return;
+   const payload={mode:m.permission,slug:$('slug').value,title:$('publicTitle').value,body:$('publicBody').value,
+     expectedBody:m.body,expectedTitle:m.title,expectedName:m.chosen_name,reviewed:true};
+   $('publishDialog').close();
+   run(()=>change('messages/'+m.id+'/publish',payload));
+ };
+ $('publishDialog').showModal();
+}
+$('cancelPublish').onclick=()=>$('publishDialog').close();
+$('search').oninput=list;
+for(const name of ['All','New','Open','Archived']){
+ const b=button(name,()=>{filter=name;list();for(const child of $('filters').children)child.setAttribute('aria-pressed',String(child===b))},'');
+ b.setAttribute('aria-pressed',String(name===filter));$('filters').append(b);
+}
+$('filters').append(button('Refresh',()=>run(()=>load(offset)),''));
+$('summary').textContent='Filters apply to the current page';
+run(()=>load());
+</script></body></html>
