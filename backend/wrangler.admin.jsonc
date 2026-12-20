@@ -1,0 +1,12 @@
+{
+  "name": "finlip-admin-staging",
+  "main": "admin-entry.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "ADMIN_ENABLED": "false" }
+  // Supply ADMIN_ORIGIN, OWNER_ACCESS_AUD, OWNER_EMAIL and a staging D1 DB
+  // in private configuration. Protect the entire dedicated hostname with
+  // Cloudflare Access and an owner-only policy before enabling the Worker.
+  // Do not configure static assets or publish backend/admin independently.
+}
