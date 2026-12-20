@@ -141,3 +141,37 @@ test('delete requires explicit confirmation; cascades messages, publications and
   assert.equal((await x.post(conversation+'/delete',{confirm:true})).status,200);
   for(const table of ['conversations','messages','publications','guest_access'])assert.equal(x.sql.prepare('SELECT count(*) n FROM '+table).get().n,0);
 });
+import vm from 'node:vm';
+test('inbox UI integration',async t=>{
+ const x=setup(t);
+ class Element{
+ constructor(){this.children=[];this.value=''}
+ append(...a){this.children.push(...a)}
+ replaceChildren(...a){this.children=a}
+ setAttribute(){}
+ reset(){}
+ showModal(){this.open=true}
+ close(){this.open=false}
+ }
+ const nodes={},get=id=>nodes[id]??=new Element();
+ const context=vm.createContext({document:{getElementById:get,querySelector:get,createElement:()=>new Element()},confirm:()=>true,fetch:async(url,o)=>{
+ const r=await x.call(url,{method:o.method,body:o.body&&JSON.parse(o.body)});
+ return {status:r.status,ok:r.status===200,json:async()=>r.body};
+ }});
+ const code=readFileSync('backend/admin/index.html','utf8').split('<script>')[1].split('</script>')[0];
+ const run=src=>vm.runInContext(src,context);
+ await run(code);
+ assert.equal(get('items').children.length,1);
+ await get('items').children[0].onclick();
+ assert.equal(run('selected'),cid);
+ const form=get('details').children[2];form.children[0].value='Synthetic response';
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));
+ form.children[1].children[0].onclick();await tick();
+ assert.equal((await x.call(conversation)).body.messages.length,2);
+ get('details').children[1].children[0].children.at(-1).onclick();
+ get('slug').value='example';get('reviewed').checked=true;get('publicTitle').value='Demo';get('publicBody').value='Reviewed copy';
+ get('publishForm').onsubmit({preventDefault(){}});await tick();
+ assert.equal(x.publicRows()[0].public_body,'Reviewed copy');
+ get('details').children[1].children[0].children.at(-1).onclick();await tick();
+ assert.deepEqual(x.publicRows(),[]);
+});
