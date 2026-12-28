@@ -1,16 +1,300 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GPX Duel • Two tracks. One clock.</title><style> *{box-sizing:border-box}body{background:#101923;color:#eff4fa;font:15px system-ui;margin:0}main{max-width:1000px;margin:auto;padding:22px}h1{font-size:36px;margin:0}p{color:#a9bac9}section{background:#192532;border:1px solid #344453;border-radius:14px;padding:16px;margin:14px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;margin:5px 0}input,button,select{font:inherit;max-width:100%}button,select,input[type=text]{background:#263747;border:1px solid #536477;border-radius:8px;padding:9px;color:white}button{cursor:pointer}button:disabled{opacity:.4}input[type=range]{width:100%}canvas{width:100%;height:auto;display:block;border-radius:10px} .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}small{color:#a9bac9}@media(max-width:600px){.grid{grid-template-columns:1fr}main{padding:12px}}</style><main><h1>GPX Duel</h1><p>Two tracks. One clock. Compare your races, or race your past self.</p><section><h2 style="margin-top:0">One last run in Bengaluru</h2><p>Yesterday I planned a 32 km run, published an interactive route, and calculated when I would pass thousands of points. Today I ran 21.11 km. I did complete the TCS World 10K route, but the northern and eastern portions of the plan were left for another day.</p><p>That experience gave me an idea: what if we could replay two GPS tracks together, rather than simply compare their final times? This is GPX Duel. The first example compares yesterday's plan with today's run. The other examples compare my Soldierathon and cross-country races in 2025 and 2026.</p><p><a style="color:#54c8f4" href="https://finlip.github.io/one-last-run-in-bengaluru.html">Bengaluru article</a> · <a style="color:#ff8543" href="https://www.strava.com/activities/21361268527">Actual run on Strava</a></p></section><section class="grid"><div><label for="a">Runner A · GPX</label><input id="a" type="file" accept=".gpx"><label>Display name <input id="na" type="text" value="Runner A"></label></div><div><label for="b">Runner B · GPX</label><input id="b" type="file" accept=".gpx"><label>Display name <input id="nb" type="text" value="Runner B"></label></div></section><div class="controls"><button id="blr">Bengaluru: Plan vs actual</button><button id="demo">Soldierathon 2025 vs 2026</button><button id="xc">Cross Country 2025 vs 2026</button><button id="go">Compare files</button></div><p id="status" role="status">Choose two timestamped GPX tracks, or load an example.</p><section><canvas id="cv" width="1080" height="1080"></canvas><input id="seek" type="range" min="0" max="1" step="0.001" value="0" disabled><div class="controls"><button id="play" disabled>Play</button><button id="reset" disabled>Restart</button><label>Replay length <select id="speed"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">60 seconds</option></select></label><button id="png" disabled>Save frame (PNG)</button><button id="video" disabled>Export video (WebM)</button></div></section><small>Files are processed locally in your browser. Annual race comparisons align their starts; Bengaluru uses its original timestamps on a shared clock. Pauses in timestamps are retained. Distances are calculated from GPS coordinates, not official chip timing. No basemap or road snapping. Video export requires browser MediaRecorder support.</small></main><script src="gpx-duel-blrDemo.js"></script><script src="gpx-duel-demo.js"></script><script src="gpx-duel-xcDemo.js"></script><script>
-const $=id=>document.getElementById(id),c=$('cv'),ctx=c.getContext('2d'),colors=['#54c8f4','#ff8543'];let tracks=[],T=1,t=0,running=false,prev=0,raf=0,recording=false,wallClock=false;
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINLIP · GPX Duel & Run Replay</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1720;--panel:#13232f;--line:#293c49;--muted:#98aab7;--text:#edf4f6;--accent:#eac269;--teal:#65d6bb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif}button,input,select{font:inherit;color:inherit}button,input,select{border:1px solid var(--line);background:#1a2e3b;border-radius:8px;padding:9px 10px}button{cursor:pointer;font-weight:650}button:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--teal);outline-offset:2px}button:disabled{opacity:.45;cursor:not-allowed}button.primary{background:var(--accent);color:#172028;border-color:var(--accent)}input[type=checkbox]{width:17px;height:17px;accent-color:var(--teal);vertical-align:middle}input[type=range]{width:100%;padding:0;accent-color:var(--accent)}input[type=color]{width:33px;height:30px;padding:2px}input[type=number]{width:85px}input[type=datetime-local]{width:100%}select{max-width:100%;min-width:0}.wrap{max-width:1400px;margin:auto;padding:18px 22px}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:17px}.brand{font-weight:900;font-size:22px;letter-spacing:-.8px}.brand span{color:var(--accent)}.head{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.head button{font-size:13px}.intro{margin:0 0 16px}.intro h1{font-size:clamp(27px,4vw,43px);letter-spacing:-1.6px;margin:0 0 4px}.intro p,.muted{color:var(--muted);margin:0}.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(315px,1fr);gap:14px;align-items:start}.panel{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}.padded{padding:14px}.maphead{padding:12px 15px;display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line)}.clock{font-variant-numeric:tabular-nums;font-size:clamp(22px,4vw,33px);font-weight:800;letter-spacing:-1px}.sub{font-size:12px;color:var(--muted)}.maphead button{padding:7px 10px}.canvas-wrap{height:clamp(380px,57vh,680px);position:relative}canvas{width:100%;height:100%;display:block}.map-note{position:absolute;left:10px;bottom:8px;color:var(--muted);font-size:11px;pointer-events:none}.controls{padding:12px 14px;border-top:1px solid var(--line)}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.spread{justify-content:space-between}.controls .row{margin-bottom:8px}.controls .row:last-child{margin-bottom:0}.controls label{font-size:12px;color:var(--muted)}.barwrap{height:7px;display:flex;border-radius:4px;overflow:hidden;background:#334650;margin:10px 0}.barwrap span{height:100%}.side h2{font-size:17px;margin:0 0 12px}.setting{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.setting:first-of-type{border-top:0}.setting label{font-size:13px}.setting select{width:57%}.tracks{padding:0 12px 12px}.track{border:1px solid var(--line);border-radius:10px;padding:11px;margin-top:8px}.trackhead{display:flex;gap:7px;align-items:center}.trackhead strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:15px}.dist{font-variant-numeric:tabular-nums;font-weight:750}.track .options{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:9px;font-size:12px;color:var(--muted)}.track .options label{white-space:nowrap}.track .bar{height:5px;background:#283b49;border-radius:5px;overflow:hidden;margin:7px 0}.track .bar>div{height:100%;width:0}.track button{padding:5px 8px;font-size:11px}.track .state{font-size:11px;color:var(--muted)}.status{padding:10px 14px;color:var(--muted);font-size:12px;min-height:36px}.positive{color:var(--teal)}.offmap{padding:8px 14px;border-bottom:1px solid var(--line)}.offmap[hidden]{display:none}.offitem{display:grid;grid-template-columns:minmax(100px,1fr) 2fr 65px;gap:8px;align-items:center;font-size:12px;margin:6px 0}.offitem .bar{height:7px;background:#283b49;border-radius:6px;overflow:hidden}.offitem .bar div{height:100%}.modal{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;max-width:min(440px,92vw);width:100%;padding:20px}.modal::backdrop{background:#0009}.modal h2{margin:0 0 12px}.modal label{display:block;color:var(--muted);margin-top:12px}.modal input:not([type=color]),.modal select,.modal textarea{width:100%;margin-top:5px}.modal textarea{min-height:80px;background:#1a2e3b;border:1px solid var(--line);color:var(--text);padding:8px;border-radius:8px}.modal .row{margin-top:16px}.modal p{font-size:12px;color:var(--muted)}#customline[hidden]{display:none}.footer{font-size:12px;color:var(--muted);padding:12px 0} @media(max-width:850px){.wrap{padding:12px}.layout{grid-template-columns:1fr}.canvas-wrap{height:460px}.intro{margin-bottom:10px}.top{margin-bottom:10px}.head{gap:5px}.head button{padding:8px;font-size:12px}.track .dist{font-size:13px}}@media(max-width:480px){.canvas-wrap{height:400px}.maphead{padding:10px}.maphead .sub{font-size:11px}.controls{padding:10px}.intro p{font-size:12px}.head button{padding:7px;font-size:11px}.top{gap:6px}.padded{padding:11px}}
+.archiverow{display:flex;gap:12px;align-items:center;padding:8px;border-top:1px solid var(--line)}.archiverow strong{margin-left:auto}#archivePanel label{display:inline-flex;gap:6px;align-items:center}#archivePanel input[type=date]{max-width:160px}#archivePanel .row,#examples .row{flex-wrap:wrap}#hold{width:60px}#examples,#archivePanel{margin-bottom:14px}a{color:var(--teal)}[hidden]{display:none!important}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><div class="brand">finlip<span>.</span> <span style="font-size:13px;color:var(--muted);letter-spacing:0">GPX Duel · Run Replay</span></div><div class="head"><button id="importBtn">＋ Activities</button><button id="openBtn">Open project</button><button id="saveBtn">Save project</button><button class="primary" id="movie">Save MP4</button><button id="pngBtn">PNG</button><input id="files" type="file" accept=".gpx,.fit" multiple hidden><input id="projectFile" type="file" accept=".runreplay,.json" hidden></div></header>
+<div class="intro"><h1>One map. One clock.</h1><p>Compare two or more routes, replay your actual activity clock, or create estimated timing for a planned route. Files and exported videos stay in your browser. <a href="https://finlip.github.io/project100.html" style="color:var(--teal)">Project 100</a>.</p></div>
+<section id="archivePanel" class="panel padded" hidden>
+<h2>Your synchronized running archive</h2><p class="sub">Choose a date or range. GPS files are retrieved only after you press Load selected FIT tracks. Each uncached file counts against COROS's daily export limit. Previously loaded tracks are cached on this device.</p>
+<div class="row"><label>From <input type="date" id="archiveFrom"></label><label>To <input type="date" id="archiveTo"></label><button id="archiveSearch">Find activities</button><button id="archiveToday">Today</button><button id="archiveWeek">This week</button><button id="archiveMonth">This month</button></div>
+<div class="row"><button id="archiveSelectAll">Select date range</button><button id="archiveClear">Clear selection</button><button id="archiveCacheClear">Clear local GPS cache</button><span id="archiveCount" class="sub">0 selected</span></div>
+<div id="archiveRows" style="max-height:310px;overflow:auto;margin:8px 0"></div>
+<button id="archiveFetch" class="primary">Load selected FIT tracks</button><p id="archiveStatus" class="sub" role="status"></p></section>
+<section id="examples" class="panel padded"><div class="row"><a id="adminLink" href="https://finlip-api.anupok.workers.dev/admin" style="color:var(--teal)">Sync &amp; open your private archive →</a><button id="blr">Bengaluru plan vs actual</button><button id="demo">Soldierathon 2025 vs 2026</button><button id="xc">Cross Country 2025 vs 2026</button><button id="clearTracks">Clear all tracks</button></div></section>
+<div class="layout">
+<section class="panel"><div class="maphead"><div><div class="clock" id="clock">05:00:00</div><div class="sub" id="clockSub">Historical time (IST)</div></div><div class="row"><button id="zoomOut" title="Zoom out">−</button><button id="zoomIn" title="Zoom in">＋</button><button id="fit">Fit</button></div></div><div id="offmap" class="offmap" hidden></div><div class="canvas-wrap"><canvas id="map"></canvas><div class="map-note" id="mapNote">Geographic traces · north up · offline</div></div><div class="controls">
+<div class="row spread"><button id="play" class="primary">▶ Play</button><button id="reset" title="Reset time">↺ Reset</button><span id="phase" class="sub">Inactive</span><span class="sub" id="runtime">0:00 / 0:27</span></div>
+<input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Timeline position">
+<div id="segments" class="barwrap" title="Active and inactive periods"></div>
+<div class="row spread"><label>Video duration <input id="length" type="number" min="1" max="36000" value="29" aria-label="Total video duration seconds"> s</label><label>Inactive speed <input id="ratio" type="number" min="1" max="10000" value="4" aria-label="Inactive speed multiplier"> ×</label><label>Final hold <input id="hold" type="number" min="0" max="30" step=".1" value="1"> s</label></div>
+<div class="sub" id="speedInfo"></div></div></section>
+<aside class="panel side"><div class="padded"><h2>Replay settings</h2>
+<div class="setting"><label for="mode">Synchronisation</label><select id="mode"><option value="historical">Actual dates & times</option><option value="simultaneous">All start at zero</option><option value="sequential">Continuous</option><option value="daily">Day starts</option><option value="weekly">Week starts (Mon)</option><option value="monthly">Month starts</option><option value="yearly">Year starts</option><option value="custom">Custom interval</option></select></div>
+<div class="setting" id="customline" hidden><label>Interval (hours)</label><input id="customInterval" type="number" min=".01" step=".01" value="24"></div>
+<div class="setting"><label for="geo">Geography</label><select id="geo"><option value="actual">Actual locations</option><option value="origin">Common start</option></select></div>
+<div class="setting"><label>Local time UTC offset</label><input id="tz" type="number" step=".25" min="-12" max="14" value="5.5" aria-label="Timezone offset hours"></div>
+</div><div class="tracks"><div class="row spread"><h2 style="margin:0">Activities <span id="count" class="muted"></span></h2><button id="addVirtual">＋ Virtual</button></div><div id="tracklist"></div></div><div class="status" id="status">Map extent follows checked Map activities.</div></aside>
+</div><div class="footer">Recorded routes use their actual timestamps. Estimated routes are marked as virtual. Project files contain GPS coordinates; share only if you wish. No third-party map requests are made.</div>
+</main>
+<dialog class="modal" id="editModal"><form id="editForm"><h2 id="editTitle">Edit virtual runner</h2><label>Name<input id="vName" required></label><label>Route<select id="vRoute"></select></label><label>Time anchor<select id="vAnchor"><option value="start">Start time</option><option value="finish">Finish time</option></select></label><input id="vTime" type="datetime-local" step="1" required aria-label="Time anchor"><label>Pacing<select id="vMethod"><option value="pace">Constant pace</option><option value="duration">Target duration</option><option value="match">Match another runner</option><option value="splits">Kilometre pace plan</option></select></label><div id="paceField"><label>Pace (min:sec/km)<input id="vPace" value="5:36"></label></div><div id="durationField" hidden><label>Duration (hh:mm:ss)<input id="vDuration" value="02:30:00"></label></div><div id="matchField" hidden><label>Reference<select id="vMatch"></select></label></div><div id="splitField" hidden><label>Paces per kilometre (comma separated)<textarea id="vSplits" placeholder="4:15,4:10,4:05"></textarea></label><p>The final listed pace repeats for remaining kilometres.</p></div><div class="row spread"><button type="button" id="cancelEdit">Cancel</button><button class="primary" type="submit">Apply</button></div></form></dialog>
+<dialog class="modal" id="movieDlg"><h2>Export MP4</h2><label>Video shape<select id="shape"><option value="1280">Portrait · 9:16</option><option value="720">Square · 1:1</option><option value="900">Portrait · 4:5</option></select></label><p id="info"></p><div class="row spread"><button id="cancelVid">Cancel</button><button class="primary" id="makeVid">Download MP4</button></div></dialog><script src="gpx-duel-blrDemo.js"></script><script src="gpx-duel-demo.js"></script><script src="gpx-duel-xcDemo.js"></script><script>
+'use strict';
+let geometryCache=null;
+const $=id=>document.getElementById(id), colors=['#29a9d2','#df9d27','#eb668d','#65d6bb','#a78bfa','#f08060','#8dd0ed'];
+let tracks=[], scheduled=[], intervals=[], timelineLength=0, weightedLength=0, logical=0, elapsedPlayback=0, playing=false, previous=0, zoom=1, editId=null, raf;
+let canvas=$('map'), ctx=canvas.getContext('2d'), width=0,height=0,pixelRatio=1;
+const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));const uid=()=>Math.random().toString(36).slice(2,10);
+function note(s){$('status').textContent=s}
+function fmt(s){s=Math.max(0,Math.round(s));return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')}
+function short(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function offset(){return (+$('tz').value||0)*3600}
+function localIso(n){return new Date((n+offset())*1000).toISOString().slice(0,19)}
+function toEpoch(s){return Date.parse(s+'Z')/1000-offset()}
+function hav(a,b){const p=Math.PI/180,x=(b[2]-a[2])*p,y=(b[1]-a[1])*p,q=Math.sin(y/2)**2+Math.cos(a[1]*p)*Math.cos(b[1]*p)*Math.sin(x/2)**2;return 12742*Math.asin(Math.sqrt(clamp(q,0,1)))}
+function locate(t,s){const p=t.points;if(!p.length)return [s,NaN,NaN,t.distance*clamp(s/t.duration,0,1)];if(s<=p[0][0])return p[0];if(s>=p[p.length-1][0])return p[p.length-1];let l=0,h=p.length-1;while(l+1<h){let m=(l+h)>>1;if(p[m][0]<=s)l=m;else h=m}const a=p[l],b=p[h],f=(s-a[0])/(b[0]-a[0]||1);if(b[4]===1)return a;return [s,a[1]+f*(b[1]-a[1]),a[2]+f*(b[2]-a[2]),a[3]+f*(b[3]-a[3]),l]}
+function boundary(s,mode){const d=new Date((s+offset())*1000);let x=new Date(d);x.setUTCHours(0,0,0,0);if(mode==='weekly')x.setUTCDate(x.getUTCDate()-((x.getUTCDay()+6)%7));if(mode==='monthly')x.setUTCDate(1);if(mode==='yearly')x.setUTCMonth(0,1);return x.getTime()/1000-offset()}
+function rebuild(reset=true){
+ geometryCache=null;if(reset){playing=false;logical=0;elapsedPlayback=0;zoom=1}
+ let sel=tracks.filter(t=>t.include).sort((a,b)=>a.start-b.start);let mode=$('mode').value;let base=sel.length?Math.min(...sel.map(t=>t.start)):0;
+ let seq=0;scheduled=sel.map(t=>{let a=0;if(mode==='historical')a=t.start-base;else if(mode==='sequential'){a=seq;seq+=t.duration}else if(['daily','weekly','monthly','yearly'].includes(mode))a=t.start-boundary(t.start,mode);else if(mode==='custom'){const p=Math.max(36,+$('customInterval').value*3600||86400);a=((t.start+offset())%p+p)%p}return {t,a,b:a+t.duration}})
+ timelineLength=Math.max(0,...scheduled.map(s=>s.b));const bounds=[...new Set([0,timelineLength,...scheduled.flatMap(s=>[s.a,s.b])])].sort((a,b)=>a-b); intervals=[];weightedLength=0;
+ const ratio=clamp(+$('ratio').value||1,1,10000);
+ for(let i=1;i<bounds.length;i++){let a=bounds[i-1],b=bounds[i],active=scheduled.some(s=>s.t.active&&s.a<b&&s.b>a),w=(b-a)/(active?1:ratio);intervals.push({a,b,active,w,start:weightedLength,end:weightedLength+w});weightedLength+=w}
+ if(!reset)logical=clamp(logical,0,timelineLength);
+ $('length').max=3600;
+ $('segments').replaceChildren(...intervals.map(i=>{let e=document.createElement('span');e.style.flex=i.w;e.style.background=i.active?'#65d6bb':'#d7a04f';return e}));
+ elapsedPlayback=realToPlayback(logical);renderTracks();draw();update();
+}
+function videoDuration(){return clamp(+$('length').value||29,1,3600)}
+function finalHold(){return clamp(+$('hold').value||0,0,Math.min(30,videoDuration()-.1))}
+function runtime(){return Math.max(.1,videoDuration()-finalHold())}
+function realToPlayback(t){let i=intervals.find(i=>t<=i.b)||intervals.at(-1);return i&&weightedLength?(i.start+(t-i.a)/(i.b-i.a||1)*i.w)/weightedLength*runtime():0}
+function playbackToReal(p){const w=weightedLength*p/runtime(),i=intervals.find(i=>w<=i.end)||intervals.at(-1);return i?i.a+(i.b-i.a)*clamp((w-i.start)/(i.w||1),0,1):0}
+function progress(s){let rel=clamp(logical-s.a,0,s.t.duration);return logical<s.a?[0,0,'Waiting']:logical>=s.b?[s.t.distance,s.t.duration,'Finished']:[locate(s.t,rel)[3],rel,'Running']}
+function renderTracks(){
+ const root=$('tracklist');root.replaceChildren();$('count').textContent='('+tracks.filter(t=>t.include).length+'/'+tracks.length+')';for(let t of tracks){
+ let d=document.createElement('div');d.className='track';let head=document.createElement('div');head.className='trackhead';let color=document.createElement('input');color.type='color';color.value=t.color;color.title='Activity colour';color.oninput=()=>{t.color=color.value;draw();update()};let name=document.createElement('strong');name.textContent=t.name;let val=document.createElement('span');val.className='dist';val.id='val-'+t.id;head.append(color,name,val);let bar=document.createElement('div');bar.className='bar';let fill=document.createElement('div');fill.id='bar-'+t.id;fill.style.background=t.color;bar.append(fill);let meta=document.createElement('div');meta.className='state';meta.id='state-'+t.id;
+ let opts=document.createElement('div');opts.className='options';for(let [key,txt] of [['include','Replay'],['show','Map'],['active','Active']]){let la=document.createElement('label'),ch=document.createElement('input');ch.type='checkbox';ch.checked=t[key];ch.disabled=key==='show'&&!t.points.length;ch.onchange=()=>{t[key]=ch.checked;rebuild(key!=='active')};la.append(ch,' '+txt);opts.append(la)}
+ if(t.kind==='virtual'){let b=document.createElement('button');b.textContent='Edit timing';b.onclick=()=>openVirtual(t);opts.append(b)} let rm=document.createElement('button');rm.textContent='Remove';rm.onclick=()=>{tracks=tracks.filter(a=>a!==t);rebuild()};opts.append(rm);d.append(head,bar,meta,opts);root.append(d)
+ }
+}
+function resize(){const r=canvas.getBoundingClientRect();width=r.width;height=r.height;pixelRatio=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(width*pixelRatio);canvas.height=Math.round(height*pixelRatio);ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);draw()}
+function draw(){
+ if(!width||!height)return;ctx.clearRect(0,0,width,height);ctx.fillStyle='#10202b';ctx.fillRect(0,0,width,height);
+ const visible=scheduled.filter(s=>s.t.show&&s.t.points.length),origin=$('geo').value==='origin';
+ if(!visible.length){ctx.fillStyle='#98aab7';ctx.font='15px system-ui';ctx.textAlign='center';ctx.fillText('No geographical activities selected',width/2,height/2);return}
+ if(!geometryCache||geometryCache.origin!==origin){
+ let n=0,ls=0,cs=0,ss=0;for(const s of visible)for(const p of s.t.points){n++;ls+=p[1];cs+=Math.cos(p[2]*Math.PI/180);ss+=Math.sin(p[2]*Math.PI/180)}
+ let lat0=ls/n,lon0=Math.atan2(ss,cs)*180/Math.PI;
+ const proj=(p,t)=>{const o=origin?t.points[0]:[0,lat0,lon0];let dl=((p[2]-o[2]+540)%360)-180;return [dl*111.195*Math.cos((origin?o[1]:lat0)*Math.PI/180),(p[1]-o[1])*111.195]};
+ let lo=[Infinity,Infinity],hi=[-Infinity,-Infinity],reduced=new Map();
+ for(const s of visible){let ps=s.t.points,step=Math.max(1,Math.ceil(ps.length/4500)),r=[];for(let i=0;i<ps.length;i++){let p=ps[i],q=proj(p,s.t);lo[0]=Math.min(lo[0],q[0]);lo[1]=Math.min(lo[1],q[1]);hi[0]=Math.max(hi[0],q[0]);hi[1]=Math.max(hi[1],q[1]);if(i%step===0||i===ps.length-1||p[4]===1||ps[i+1]?.[4]===1)r.push(p)}reduced.set(s.t,r)}
+ geometryCache={origin,proj,lo,hi,reduced};
+ }
+ const {proj,lo,hi,reduced}=geometryCache;
+ const scale=Math.max(.001,Math.min((width-56)/Math.max(.01,hi[0]-lo[0]),(height-64)/Math.max(.01,hi[1]-lo[1]))*zoom),mid=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2];const xy=(p,t)=>{let q=proj(p,t);return [width/2+(q[0]-mid[0])*scale,height/2-(q[1]-mid[1])*scale]};
+ const g=10**Math.floor(Math.log10(80/scale));let gstep=([1,2,5,10].map(x=>x*g).find(x=>x*scale>=50)||10*g);ctx.strokeStyle='#293943';ctx.lineWidth=1;ctx.beginPath();for(let x=width/2% (gstep*scale);x<width;x+=gstep*scale){ctx.moveTo(x,0);ctx.lineTo(x,height)}for(let y=height/2%(gstep*scale);y<height;y+=gstep*scale){ctx.moveTo(0,y);ctx.lineTo(width,y)}ctx.stroke();
+ function path(s,stop,stroke,lineWidth,dash=[]){let p=reduced.get(s.t)||s.t.points;if(!p.length)return;ctx.beginPath();ctx.strokeStyle=stroke;ctx.lineWidth=lineWidth;ctx.lineJoin='round';ctx.lineCap='round';ctx.setLineDash(dash);let z=xy(p[0],s.t);ctx.moveTo(...z);for(let i=1;i<p.length&&p[i][0]<=stop;i++){let q=xy(p[i],s.t);if(p[i][4]===1)ctx.moveTo(...q);else ctx.lineTo(...q)}if(stop<p.at(-1)[0])ctx.lineTo(...xy(locate(s.t,stop),s.t));ctx.stroke();ctx.setLineDash([])}
+ for(const s of visible){ctx.globalAlpha=.25;path(s,s.t.duration,s.t.color,3,s.t.kind==='virtual'?[7,5]:[])}
+ ctx.globalAlpha=1;for(const s of visible){if(logical<s.a)continue;let rel=clamp(logical-s.a,0,s.t.duration);path(s,rel,s.t.color,3,s.t.kind==='virtual'?[7,4]:[])}
+ for(const s of visible){if(logical<s.a)continue;let pos=xy(locate(s.t,clamp(logical-s.a,0,s.t.duration)),s.t);ctx.beginPath();ctx.arc(...pos,logical>=s.b?5:7,0,Math.PI*2);ctx.fillStyle=s.t.color;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#eaf4f7';ctx.stroke()}
+ ctx.fillStyle='#98aab7';ctx.textAlign='center';ctx.font='12px system-ui';ctx.fillText('N',width-21,20);ctx.beginPath();ctx.moveTo(width-21,26);ctx.lineTo(width-26,35);ctx.lineTo(width-16,35);ctx.fill();ctx.strokeStyle='#98aab7';ctx.beginPath();ctx.moveTo(17,height-36);ctx.lineTo(17+gstep*scale,height-36);ctx.stroke();ctx.fillText(gstep>=1?gstep+' km':Math.round(gstep*1000)+' m',17+gstep*scale/2,height-20)
+}
+function update(){
+ const mode=$('mode').value;let base=scheduled.length?Math.min(...scheduled.map(s=>s.t.start)):0;
+ $('clock').textContent=mode==='historical'&&scheduled.length?localIso(base+logical).slice(11):fmt(logical);$('clockSub').textContent=mode==='historical'&&scheduled.length?localIso(base+logical).slice(0,10)+' · UTC'+(offset()>=0?'+':'')+(offset()/3600):'Elapsed alignment clock';
+ $('seek').value=timelineLength?1000*logical/timelineLength:0;$('runtime').textContent=short(elapsedPlayback)+' / '+short(runtime());$('phase').textContent=logical>=timelineLength&&timelineLength?'Finished':intervals.find(i=>logical>=i.a&&logical<i.b)?.active?'Active interval':'Inactive interval';
+ $('play').textContent=playing?'Ⅱ Pause':logical>=timelineLength&&timelineLength?'↻ Replay':'▶ Play';$('play').disabled=!timelineLength;
+ let activeSpeed=weightedLength/runtime();$('speedInfo').textContent='Active '+Math.max(1,activeSpeed).toFixed(1)+'× · inactive '+(Math.max(1,activeSpeed)*(+$('ratio').value||1)).toFixed(1)+'×';
+ for(const t of tracks){const s=scheduled.find(s=>s.t===t),p=s?progress(s):[0,0,'Excluded'];let v=$('val-'+t.id);if(!v)continue;v.textContent=p[0].toFixed(2)+' km';let b=$('bar-'+t.id);b.style.width=(t.distance?100*p[0]/t.distance:0)+'%';b.style.background=t.color;$('state-'+t.id).textContent=p[2]+' · '+t.distance.toFixed(2)+' km · '+(t.kind==='virtual'?'Virtual':'Recorded')+' · '+fmt(t.duration)}
+ const off=scheduled.filter(s=>!s.t.show||!s.t.points.length),holder=$('offmap');holder.hidden=!off.length;holder.replaceChildren();for(let s of off){let p=progress(s),row=document.createElement('div');row.className='offitem';let label=document.createElement('span');label.textContent=s.t.name;let bar=document.createElement('div');bar.className='bar';let fill=document.createElement('div');fill.style.width=(p[0]/s.t.distance*100||0)+'%';fill.style.background=s.t.color;bar.append(fill);let v=document.createElement('span');v.textContent=p[0].toFixed(2)+' km';row.append(label,bar,v);holder.append(row)}
+}
+function loop(now){if(playing){const delta=(now-previous)/1000;if(previous)elapsedPlayback+=Math.max(0,delta);previous=now;elapsedPlayback=clamp(elapsedPlayback,0,runtime());logical=playbackToReal(elapsedPlayback);if(elapsedPlayback>=runtime()){playing=false;logical=timelineLength}draw();update()}raf=requestAnimationFrame(loop)}
+$('play').onclick=()=>{if(playing){playing=false}else{if(logical>=timelineLength){logical=0;elapsedPlayback=0}playing=true;previous=0}update()};
+$('reset').onclick=()=>{playing=false;logical=0;elapsedPlayback=0;draw();update()};$('seek').oninput=()=>{playing=false;logical=timelineLength*(+$('seek').value/1000);elapsedPlayback=realToPlayback(logical);draw();update()};
+$('mode').onchange=()=>{$('customline').hidden=$('mode').value!=='custom';rebuild()};$('customInterval').onchange=()=>rebuild();$('geo').onchange=()=>{zoom=1;draw();$('mapNote').textContent=$('geo').value==='origin'?'Relative coordinates · common start':'Geographic traces · north up · offline'};$('tz').onchange=()=>rebuild();$('length').onchange=()=>rebuild(false);$('ratio').onchange=()=>rebuild(false);$('hold').onchange=()=>rebuild(false);
+$('fit').onclick=()=>{zoom=1;draw()};$('zoomIn').onclick=()=>{zoom=Math.min(10,zoom*1.3);draw()};$('zoomOut').onclick=()=>{zoom=Math.max(.2,zoom/1.3);draw()};
+function download(name,data,type){let blob=data instanceof Blob?data:new Blob([data],{type});let u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+$('saveBtn').onclick=()=>{download('FINLIP-comparison.runreplay',JSON.stringify({version:1,tracks,settings:{mode:$('mode').value,geo:$('geo').value,tz:$('tz').value,ratio:$('ratio').value,length:$('length').value,hold:$('hold').value,customInterval:$('customInterval').value}},null,0),'application/json');note('Project exported. It includes the activity tracks. Share only if you wish.')};
+$('pngBtn').onclick=()=>{draw();canvas.toBlob(b=>download('FINLIP-replay.png',b,'image/png'));note('Map snapshot exported.')};$('openBtn').onclick=()=>$('projectFile').click();$('projectFile').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(d.version!==1||!Array.isArray(d.tracks)||d.tracks.some(t=>!Array.isArray(t.points)||!Number.isFinite(t.start)||!(t.duration>0)||!Number.isFinite(t.distance)))throw Error('Invalid replay project');tracks=d.tracks;for(const k of ['mode','geo','tz','ratio','length','hold','customInterval'])if(d.settings?.[k]!=null)$(k).value=d.settings[k];$('customline').hidden=$('mode').value!=='custom';rebuild();note('Project loaded.')}catch(e){note('Could not open: '+e.message)}e.target.value=''};
+function parsePace(s){let a=s.trim().split(':').map(Number);let x=a.length===2?a[0]*60+a[1]:Number(s)*60;if(!Number.isFinite(x)||x<=0)throw Error('Invalid pace');return x}
+function parseDur(s){let a=s.trim().split(':').map(Number),x=a.reduce((n,k)=>n*60+k,0);if(!Number.isFinite(x)||x<=0)throw Error('Invalid duration');return x}
+function routeDistance(p){let dist=0;return p.map((v,i)=>{if(i)dist+=hav(p[i-1],v);return [v[0],v[1],v[2],dist]})}
+function parseGPX(xml,name){
+ const doc=new DOMParser().parseFromString(xml,'application/xml');if(doc.querySelector('parsererror'))throw Error('Invalid GPX');
+ let segs=[...doc.getElementsByTagNameNS('*','trkseg')];let pts=segs.length?segs.flatMap(s=>[...s.getElementsByTagNameNS('*','trkpt')].map((n,i)=>[n,i===0])):[...doc.getElementsByTagNameNS('*','rtept')].map((n,i)=>[n,i===0]);
+ if(pts.length<2)throw Error('No usable GPX track');
+ let dist=0,rows=pts.map(([n,br],i)=>{let a=n.getAttribute('lat'),b=n.getAttribute('lon'),raw=n.getElementsByTagNameNS('*','time')[0]?.textContent?.trim();if(a==null||b==null||!a.trim()||!b.trim()||!Number.isFinite(+a)||!Number.isFinite(+b)||Math.abs(+a)>90||Math.abs(+b)>180)throw Error('Invalid GPX coordinates');let time=raw?Date.parse(raw)/1000:null;if(raw&&!Number.isFinite(time))throw Error('Invalid GPX timestamp');return [time,+a,+b,0,br?1:0]});
+ for(let i=0;i<rows.length;i++){if(i&&!rows[i][4])dist+=hav(rows[i-1],rows[i]);rows[i][3]=dist}
+ const timed=rows.every(r=>r[0]!=null);if(!timed&&rows.some(r=>r[0]!=null))throw Error('GPX has mixed missing timestamps. Supply a fully timed or untimed track.');
+ if(timed&&rows.some((r,i)=>i&&r[0]<rows[i-1][0]))throw Error('GPX timestamps run backwards.');
+ const begin=timed?rows[0][0]:Date.now()/1000,duration=timed?rows.at(-1)[0]-begin:dist*336;if(!(duration>0&&dist>0))throw Error('GPX has no usable distance or duration.');
+ return {id:uid(),name:name.replace(/\.gpx$/i,'')+(timed?'':' (estimated)'),kind:timed?'recorded':'virtual',start:begin,duration,distance:dist,points:rows.map(r=>[timed?r[0]-begin:r[3]*336,r[1],r[2],r[3],r[4]]),color:colors[tracks.length%colors.length],active:true,show:true,include:true};
+}
+function fitDecode(buf,name){const d=new DataView(buf),u8=i=>d.getUint8(i);if(buf.byteLength<14||String.fromCharCode(...new Uint8Array(buf,8,4))!=='.FIT')throw Error('Invalid FIT');let i=u8(0),end=i+d.getUint32(4,true),defs={},last=0,records=[],sess={};if(end>buf.byteLength)throw Error('Truncated FIT');const types={0:[1,'getUint8'],1:[1,'getInt8'],2:[1,'getUint8'],3:[2,'getInt16'],4:[2,'getUint16'],5:[4,'getInt32'],6:[4,'getUint32'],8:[4,'getFloat32'],9:[8,'getFloat64'],10:[1,'getUint8'],11:[2,'getUint16'],12:[4,'getUint32'],13:[1,'getUint8']};while(i<end){let h=u8(i++),comp=!!(h&128),loc=comp?(h>>5)&3:h&15;if(!comp&&(h&64)){i++;let le=u8(i++)===0,g=d.getUint16(i,le);i+=2;let n=u8(i++),f=[];for(let j=0;j<n;j++){f.push([u8(i),u8(i+1),u8(i+2)&31]);i+=3}let dev=0;if(h&32){n=u8(i++);for(let j=0;j<n;j++){dev+=u8(i+1);i+=3}}defs[loc]={g,le,f,dev};continue}let def=defs[loc];if(!def)throw Error('FIT definition missing');let rec={};for(const [num,size,type] of def.f){if(comp&&num===253){let tt=(last&~31)|(h&31);if(tt<last)tt+=32;rec[num]=last=tt;continue}let spec=types[type];if(spec&&size===spec[0])rec[num]=d[spec[1]](i,def.le);i+=size;if(num===253&&Number.isFinite(rec[num]))last=rec[num]}i+=def.dev;if(def.g===20)records.push(rec);if(def.g===18)sess=rec}
+ let start=sess[2]??records[0]?.[253],finish=sess[253]??records.at(-1)?.[253];if(!Number.isFinite(start)||!Number.isFinite(finish)||finish<=start)throw Error('No usable activity time');let dur=finish-start,total=Number.isFinite(sess[9])&&sess[9]<4294967295?sess[9]/100000:0;let p=records.filter(r=>Number.isFinite(r[0])&&Number.isFinite(r[1])&&Math.abs(r[0])<=1073741824&&Math.abs(r[1])<2147483647&&r[253]>=start&&r[253]<=finish).map(r=>[r[253]-start,r[0]*180/2**31,r[1]*180/2**31,Number.isFinite(r[5])&&r[5]<4294967295?r[5]/100000:NaN]);p.sort((a,b)=>a[0]-b[0]);if(p.length&&!p.every(v=>Number.isFinite(v[3])))p=routeDistance(p);if(!total)total=p.at(-1)?.[3]||0;if(p.length){if(p[0][0]>0)p.unshift([0,p[0][1],p[0][2],0]);if(p.at(-1)[0]<dur)p.push([dur,p.at(-1)[1],p.at(-1)[2],total])}return {id:uid(),name:name.replace(/\.fit$/i,''),kind:'recorded',start:start+631065600,duration:dur,distance:total,points:p,color:colors[tracks.length%colors.length],active:true,show:!!p.length,include:true}}
+$('importBtn').onclick=()=>$('files').click();$('files').onchange=async e=>{let ok=0,errors=[];for(let f of e.target.files){try{let t=f.name.toLowerCase().endsWith('.fit')?fitDecode(await f.arrayBuffer(),f.name):parseGPX(await f.text(),f.name);tracks.push(t);ok++}catch(err){errors.push(f.name+': '+err.message)}}rebuild();note(ok+' activity file(s) added.'+(errors.length?' '+errors.join('; '):''));e.target.value=''};
+function fillSelect(el,items){el.replaceChildren(...items.map(([id,name])=>{let o=document.createElement('option');o.value=id;o.textContent=name;return o}))}
+function openVirtual(t){if(!tracks.some(a=>a.points.length)){note('Import a GPS route first.');return}editId=t?.id??null;$('editTitle').textContent=t?'Edit virtual runner':'Add virtual runner';$('vName').value=t?.name??'Virtual runner';fillSelect($('vRoute'),tracks.filter(a=>a.points.length).map(a=>[a.id,a.name+' · '+a.distance.toFixed(2)+' km']));if(t)$('vRoute').value=t.id;fillSelect($('vMatch'),tracks.filter(a=>a.distance>0).map(a=>[a.id,a.name]));$('vAnchor').value='start';$('vTime').value=localIso(t?.start??Math.min(...tracks.map(a=>a.start)));$('vMethod').value='pace';$('vPace').value=t?short(t.duration/t.distance):'5:36';$('vDuration').value=t?fmt(t.duration):'02:30:00';$('vSplits').value='';showPace();$('editModal').showModal()}
+function showPace(){for(let x of ['pace','duration','match','split'])$(x+'Field').hidden=x!==($('vMethod').value==='splits'?'split':$('vMethod').value)}
+$('addVirtual').onclick=()=>openVirtual(null);$('cancelEdit').onclick=()=>$('editModal').close();$('vMethod').onchange=showPace;
+$('editForm').onsubmit=e=>{e.preventDefault();try{let route=tracks.find(t=>t.id===$('vRoute').value),method=$('vMethod').value,dist=route.distance,paces=[],pace=0;if(!(dist>0))throw Error('Route has no distance');if(method==='pace')pace=parsePace($('vPace').value);if(method==='duration')pace=parseDur($('vDuration').value)/dist;if(method==='match'){let t=tracks.find(t=>t.id===$('vMatch').value);pace=t.duration/t.distance}if(method==='splits')paces=$('vSplits').value.split(',').map(parsePace);function timeAt(k){if(!paces.length)return k*pace;let n=Math.floor(k),sum=0;for(let i=0;i<n;i++)sum+=paces[Math.min(i,paces.length-1)];return sum+(k-n)*paces[Math.min(n,paces.length-1)]}let duration=timeAt(dist),start=toEpoch($('vTime').value);if(!Number.isFinite(start))throw Error('Invalid time');if($('vAnchor').value==='finish')start-=duration;let old=tracks.find(t=>t.id===editId),t={id:editId??uid(),name:$('vName').value,kind:'virtual',start,duration,distance:dist,points:route.points.map(p=>[timeAt(p[3]),p[1],p[2],p[3],p[4]||0]),color:old?.color??colors[tracks.length%colors.length],active:old?.active??true,show:old?.show??true,include:old?.include??true};if(old)tracks=tracks.map(x=>x===old?t:x);else tracks.push(t);$('editModal').close();rebuild();note('Virtual runner updated.')}catch(err){note(err.message);alert(err.message)}};
+new ResizeObserver(resize).observe(canvas);rebuild();resize();raf=requestAnimationFrame(loop);
+function movieFrame(out,p){
+ const orig=[ctx,width,height,logical,zoom],W=out.width,H=out.height;
+ const g=out.getContext('2d'),k=W/720,h=H/k,rows=Math.min(6,scheduled.length),mh=h-145-rows*47;
+ try{
+ g.save();g.scale(k,k);g.fillStyle='#0c1720';g.fillRect(0,0,720,h);
+ function label(s,x,y,size,c='#edf4f6',align='left'){g.fillStyle=c;g.font='bold '+size+'px sans-serif';g.textAlign=align;g.fillText(s,x,y,align==='right'?230:450)}
+ logical=playbackToReal(runtime()*p);
+ label('FINLIP  /  RUN REPLAY',24,37,21,'#eac269');
+ let abs=$('mode').value==='historical';label(abs?localIso(scheduled[0].t.start+logical).replace('T',' '):fmt(logical),24,81,32);
+ label(scheduled.length+' activities',695,36,20,'#98aab7','right');
+ g.save();g.translate(0,102);g.beginPath();g.rect(0,0,720,mh);g.clip();ctx=g;width=720;height=mh;zoom=1;draw();g.restore();
+ let shown=scheduled.length<=6?scheduled:scheduled.slice(0,5);
+ shown.forEach((s,i)=>{let y=mh+143+i*47;let d=progress(s)[0];label(s.t.name,24,y,23,s.t.color);label(d.toFixed(2)+' km',695,y,23,s.t.color,'right');g.fillStyle=s.t.color;g.fillRect(24,y+7,672*d/(s.t.distance||1),3)});
+ if(scheduled.length>6)label('+ '+(scheduled.length-5)+' more activities',24,h-43,20);
+ g.fillStyle='#eac269';g.fillRect(0,h-6,720*p,6);g.restore()
+ }finally{[ctx,width,height,logical,zoom]=orig}
+}
+// Deterministic H.264 MP4 muxer for WebCodecs. No dependencies, uploads, or fake extensions.
+function avcMovie(samples,config,w,h,fps){
+ const B=(...a)=>Uint8Array.from(a),u=n=>B(n>>>24,n>>>16,n>>>8,n),s=n=>B(n>>>8,n),str=x=>B(...Array.from(x,c=>c.charCodeAt(0))),z=n=>new Uint8Array(n);
+ const box=(name,...a)=>new Blob([u(8+a.reduce((n,x)=>n+(x.size??x.length),0)),str(name),...a]);
+ const full=(name,...a)=>box(name,u(0),...a),n=samples.length;
+ const ftyp=box('ftyp',str('isom'),u(512),str('isomiso2avc1mp41')),mdat=box('mdat',...samples.map(x=>x.data));
+ if(ftyp.size+mdat.size>0xffffffff)throw Error('Export exceeds MP4 size limit.');
+ const matrix=[u(65536),z(12),u(65536),z(12),u(1073741824)];
+ const mvhd=full('mvhd',z(8),u(fps),u(n),u(65536),s(256),z(10),...matrix,z(24),u(2));
+ const tkhd=box('tkhd',u(7),z(8),u(1),z(4),u(n),z(16),...matrix,u(w*65536),u(h*65536));
+ const mdhd=full('mdhd',z(8),u(fps),u(n),s(21956),z(2)),hdlr=full('hdlr',z(4),str('vide'),z(12),str('FINLIP'),z(1));
+ const avc=box('avc1',z(6),s(1),z(16),s(w),s(h),u(72*65536),u(72*65536),z(4),s(1),z(32),s(24),s(65535),box('avcC',config));
+ const keys=samples.map((x,i)=>x.key?i+1:0).filter(Boolean);if(!keys.length||keys[0]!==1)throw Error('No initial keyframe.');
+ const stbl=box('stbl',full('stsd',u(1),avc),full('stts',u(1),u(n),u(1)),full('stsc',u(1),u(1),u(n),u(1)),full('stsz',u(0),u(n),...samples.map(x=>u(x.data.length))),full('stco',u(1),u(ftyp.size+8)),full('stss',u(keys.length),...keys.map(u)));
+ return new Blob([ftyp,mdat,box('moov',mvhd,box('trak',tkhd,box('mdia',mdhd,hdlr,box('minf',box('vmhd',u(1),z(8)),box('dinf',full('dref',u(1),box('url ',u(1)))),stbl))))],{type:'video/mp4'});
+}
+async function encodeAVC(canvas,duration,hold,info){
+ if(!window.VideoEncoder||!window.VideoFrame)return null;
+ const fps=30,w=canvas.width,h=canvas.height,N=Math.max(2,Math.round(duration*fps)),playFrames=Math.max(2,Math.min(N,Math.round((duration-hold)*fps)));
+ let config={codec:'avc1.420028',width:w,height:h,bitrate:4000000,framerate:fps,latencyMode:'realtime',avc:{format:'avc'}};
+ let supported;try{supported=await VideoEncoder.isConfigSupported(config)}catch{return null}if(!supported.supported)return null;
+ let samples=[],desc=null,err=null,last=-1;
+ const encoder=new VideoEncoder({output:(chunk,meta)=>{if(chunk.timestamp<=last){err=Error('Encoder reordered frames.');return}last=chunk.timestamp;let data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);samples.push({data,key:chunk.type==='key'});if(meta?.decoderConfig?.description)desc=new Uint8Array(meta.decoderConfig.description)},error:e=>{err=e}});
+ try{
+ encoder.configure(config);
+ for(let i=0;i<N;i++){
+  if(cancelVideo)return null;if(err)throw err;
+  movieFrame(canvas,Math.min(1,i/(playFrames-1)));
+  const ts=Math.round(i*1000000/fps),end=Math.round((i+1)*1000000/fps),frame=new VideoFrame(canvas,{timestamp:ts,duration:end-ts});
+  try{encoder.encode(frame,{keyFrame:i%60===0})}finally{frame.close()}
+  if(encoder.encodeQueueSize>6)await encoder.flush();
+  if(i%5===0){info('Encoding MP4 '+Math.round(100*(i+1)/N)+'%');await new Promise(r=>setTimeout(r,0))}
+ }
+ await encoder.flush();if(err)throw err;
+ if(samples.length!==N||!desc)throw Error('Incomplete H.264 export.');
+ return avcMovie(samples,desc,w,h,fps);
+ }finally{if(encoder.state!=='closed')encoder.close()}
+}
 
+$('movie').onclick=()=>{
+ if(!scheduled.length)return note('Select a run first.');
+ playing=false;update();$('info').textContent=videoDuration().toFixed(1)+' seconds including '+finalHold().toFixed(1)+' s hold • '+scheduled.length+' activities. Includes all visible GPS traces. Keep this tab open.';$('movieDlg').showModal()
+};
+let cancelVideo=false;
+$('cancelVid').onclick=()=>{cancelVideo=true;if(!$('makeVid').disabled)$('movieDlg').close()};
+$('movieDlg').oncancel=e=>{if($('makeVid').disabled){cancelVideo=true;e.preventDefault()}};
+$('makeVid').onclick=async()=>{
+ const out=document.createElement('canvas');out.width=720;out.height=+$('shape').value;
+ let duration=videoDuration(),hold=finalHold(),stream,rec;cancelVideo=false;$('makeVid').disabled=true;$('shape').disabled=true;$('cancelVid').textContent='Cancel';
+ const info=t=>$('info').textContent=t;
+ try{
+ let result;try{result=await encodeAVC(out,duration,hold,info)}catch(e){info('Trying native H.264 recording…')}
+ if(cancelVideo){info('Cancelled');return}
+ if(!result){
+ let mime=['video/mp4;codecs=avc1.42E01F','video/mp4;codecs=avc1','video/mp4'].find(m=>window.MediaRecorder?.isTypeSupported(m));
+ if(!mime||!out.captureStream)throw Error('H.264 MP4 is not supported in this browser. Try Chrome or Edge. No video was mislabeled.');
+ const chunks=[];movieFrame(out,0);stream=out.captureStream(30);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4000000});
+ const ready=new Promise((res,rej)=>{rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>res(new Blob(chunks,{type:rec.mimeType}));rec.onerror=()=>rej(Error('Encoder failed'))});
+ rec.start();let t=performance.now();
+ while(!cancelVideo&&rec.state==='recording'){const e=(performance.now()-t)/1000,p=Math.min(1,e/Math.max(.1,duration-hold));movieFrame(out,p);info('Recording MP4 '+Math.round(100*Math.min(1,e/duration))+'%');if(e>=duration)break;await new Promise(r=>setTimeout(r,20))}
+ if(rec.state==='recording')rec.stop();result=await ready;
+ }
+ if(cancelVideo){info('Cancelled');return}
+ if(!result?.size||String.fromCharCode(...new Uint8Array(await result.slice(4,8).arrayBuffer()))!=='ftyp')throw Error('The browser did not produce a valid MP4 container.');
+ download('FINLIP-Replay.mp4',result,'video/mp4');info('MP4 ready. Check your downloads.');
+ }catch(e){info('Export failed: '+e.message)}finally{if(rec?.state==='recording')rec.stop();stream?.getTracks().forEach(t=>t.stop());$('makeVid').disabled=false;$('shape').disabled=false;$('cancelVid').textContent='Close';draw();update()}
+};
+$('clearTracks').onclick=()=>{tracks=[];rebuild();note('Tracks cleared. Import or select activities.')};
+/* Owner archive. Only enabled on the authenticated FINLIP Worker. */
+const archivePanel=$('archivePanel'),archiveOwner=location.origin==='https://finlip-api.anupok.workers.dev';
+const archiveRows=new Map(), archiveSelected=new Set();
+let archiveBusy=false;
+const archiveDate=(sec)=>new Date((sec+19800)*1000).toISOString().slice(0,10);
+const today=archiveDate(Date.now()/1000);
+const dateBefore=n=>archiveDate(Date.now()/1000-n*86400);
+function archiveStatus(s){$('archiveStatus').textContent=s}
+function archiveBusySet(b){archiveBusy=b;for(const id of ['archiveSearch','archiveFetch','archiveSelectAll','archiveClear','archiveToday','archiveWeek','archiveMonth'])$(id).disabled=b}
+async function archiveRequest(path,data){
+ const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify(data)});
+ if(!r.ok){let body=await r.json().catch(()=>({}));throw Error(r.status===401?'Session expired. Open the admin sync page again.':body.error||'Request failed (HTTP '+r.status+')');}
+ return r;
+}
+function showArchive(){
+ const root=$('archiveRows');root.replaceChildren();
+ const arr=[...archiveRows.values()].sort((a,b)=>b.start_sec-a.start_sec);
+ let sum=0;for(const x of arr){let l=document.createElement('label');l.className='archiverow';let ch=document.createElement('input');ch.type='checkbox';ch.checked=archiveSelected.has(x.id);ch.onchange=()=>{if(ch.checked)archiveSelected.add(x.id);else archiveSelected.delete(x.id);showArchive()};
+ let s=document.createElement('span');s.textContent=archiveDate(x.start_sec)+' · '+new Date((x.start_sec+19800)*1000).toISOString().slice(11,16)+' IST';let d=document.createElement('strong');d.textContent=(x.distance_m/1000).toFixed(2)+' km';l.append(ch,s,d);root.append(l);if(ch.checked)sum+=x.distance_m/1000}
+ $('archiveCount').textContent=archiveSelected.size+' selected · '+sum.toFixed(2)+' km';$('archiveFetch').disabled=archiveBusy||!archiveSelected.size;
+}
+async function searchArchive(){
+ if(archiveBusy)return;let from=$('archiveFrom').value,to=$('archiveTo').value;
+ if(!from||!to||from>to)return archiveStatus('Choose a valid date range.');
+ archiveBusySet(true);archiveStatus('Loading activities…');
+ try{
+ const r=await archiveRequest('/api/replay/activities',{from,to});let d=await r.json();
+ for(const a of d.rows){archiveRows.set(a.id,a)}showArchive();
+ archiveStatus(d.rows.length+' activities in this range. '+(d.lastSyncedAt?'Project 100 last sync: '+new Date(d.lastSyncedAt).toLocaleString('en-GB',{timeZone:'Asia/Kolkata'})+' IST. ':'' )+'Select runs, then load their FIT tracks.');
+ }catch(e){archiveStatus(e.message)}finally{archiveBusySet(false);showArchive()}
+}
+function replayCache(){
+ return new Promise((resolve,reject)=>{const r=indexedDB.open('finlip-private-replay-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('routes');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
+}
+async function cacheGet(key){try{const db=await replayCache();return await new Promise((res,rej)=>{let r=db.transaction('routes','readonly').objectStore('routes').get(key);r.onsuccess=()=>{db.close();res(r.result)};r.onerror=()=>{db.close();rej(r.error)}})}catch{return null}}
+async function cachePut(key,value){try{const db=await replayCache();await new Promise((res,rej)=>{let t=db.transaction('routes','readwrite');t.objectStore('routes').put(value,key);t.oncomplete=()=>{db.close();res()};t.onerror=()=>{db.close();rej(t.error)}})}catch{}}
+async function loadArchive(){
+ if(archiveBusy)return;const selected=[...archiveSelected].map(k=>archiveRows.get(k)).filter(Boolean).sort((a,b)=>a.start_sec-b.start_sec);
+ if(!selected.length)return;archiveBusySet(true);let loaded=0,errors=[];
+ try{
+ for(const a of selected){
+  if(tracks.some(t=>t.archiveId===a.id)){loaded++;continue}
+  const key=[a.id,a.start_sec,a.end_sec,a.distance_m,a.sport_type].join(':');
+  archiveStatus('Loading '+(loaded+errors.length+1)+' of '+selected.length+'…');
+  try{
+   let t=await cacheGet(key);
+   if(!t){const r=await archiveRequest('/api/replay/fit',{id:a.id,sport:a.sport_type,date:archiveDate(a.start_sec)});t=fitDecode(await r.arrayBuffer(),archiveDate(a.start_sec)+' '+new Date((a.start_sec+19800)*1000).toISOString().slice(11,16)+' · '+(a.distance_m/1000).toFixed(2)+' km');if(!t.points.length)throw Error('No GPS route in this FIT file.');t.archiveId=a.id;await cachePut(key,t)}
+   t={...t,id:uid(),color:colors[tracks.length%colors.length],include:true,show:true,active:true};tracks.push(t);loaded++;
+  }catch(e){errors.push(archiveDate(a.start_sec)+': '+e.message);if(/quota|limit|session expired/i.test(e.message))break;}
+ }
+ if(loaded){$('mode').value='historical';rebuild();archivePanel.scrollIntoView({block:'start'});}
+ archiveStatus(loaded+' selected activities ready.'+(errors.length?' '+errors.join(' · '):' Replays and videos stay on this device.'));
+ }finally{archiveBusySet(false);showArchive()}
+}
+if(archiveOwner){
+ archivePanel.hidden=false;$('adminLink').hidden=true;
+ $('archiveFrom').value=today;$('archiveTo').value=today;
+ $('archiveSearch').onclick=searchArchive;$('archiveFetch').onclick=loadArchive;
+ $('archiveToday').onclick=()=>{$('archiveFrom').value=$('archiveTo').value=today;searchArchive()};
+ $('archiveWeek').onclick=()=>{$('archiveFrom').value=dateBefore((new Date(today+'T00:00Z').getUTCDay()+6)%7);$('archiveTo').value=today;searchArchive()};
+ $('archiveMonth').onclick=()=>{$('archiveFrom').value=today.slice(0,7)+'-01';$('archiveTo').value=today;searchArchive()};
+ $('archiveSelectAll').onclick=()=>{for(const a of archiveRows.values()){let d=archiveDate(a.start_sec);if(d>=$('archiveFrom').value&&d<=$('archiveTo').value)archiveSelected.add(a.id)}showArchive()};
+ $('archiveClear').onclick=()=>{archiveSelected.clear();archiveRows.clear();showArchive();archiveStatus('Selection cleared.')};
+ $('archiveCacheClear').onclick=async()=>{if(archiveBusy)return;const db=await replayCache().catch(()=>null);if(db){const t=db.transaction('routes','readwrite');t.objectStore('routes').clear();t.oncomplete=()=>{db.close();archiveStatus('Local FIT route cache cleared.')}}};
+ searchArchive();
+}
 
-
-function distance(a,b){let r=Math.PI/180;return 12742*Math.asin(Math.min(1,Math.sqrt(Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2)))}
-function prepare(rows,origin=null){if(rows.length<2)throw Error('At least two timed track points required');const start=origin??rows[0][2];let d=0;return rows.map((p,i)=>{if(!p.every(Number.isFinite)||Math.abs(p[0])>90||Math.abs(p[1])>180||(i&&p[2]<rows[i-1][2]))throw Error('Invalid coordinates or nonmonotonic timestamps');if(i&&!p[3])d+=distance(rows[i-1],p);return {lat:p[0],lon:p[1],t:(p[2]-start)/1000,d,break:!!p[3]}})}
-async function parse(file){if(!file)throw Error('Select both GPX files');let doc=new DOMParser().parseFromString(await file.text(),'application/xml');if(doc.querySelector('parsererror'))throw Error('Invalid GPX XML');let segs=[...doc.getElementsByTagNameNS('*','trkseg')],rows=[];for(const s of segs){let ps=[...s.getElementsByTagNameNS('*','trkpt')];ps.forEach((p,i)=>{let time=p.getElementsByTagNameNS('*','time')[0];if(!time||!p.hasAttribute('lat')||!p.hasAttribute('lon'))throw Error('Every track point must have coordinates and a timestamp');rows.push([+p.getAttribute('lat'),+p.getAttribute('lon'),Date.parse(time.textContent),i===0?1:0])})}return prepare(rows)}
-function init(a,b,clock=false){wallClock=clock;running=false;cancelAnimationFrame(raf);tracks=[a,b];T=Math.max(...tracks.map(x=>x.at(-1).t));if(T<=0)throw Error('Track duration must be positive');t=0;for(let id of ['play','reset','seek','png'])$(id).disabled=false;$('video').disabled=!(window.MediaRecorder&&c.captureStream);$('status').textContent='Ready • '+a.length+' + '+b.length+' GPS points';draw()}
-function fmt(s){s=Math.max(0,Math.round(s));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')}
-function current(p){let l=0,h=p.length-1;while(l<h){let m=Math.ceil((l+h)/2);if(p[m].t<=t)l=m;else h=m-1}let a=p[l],b=p[Math.min(l+1,p.length-1)],f=b.t>a.t&&!b.break?Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t))):0;return {i:l,lat:a.lat+(b.lat-a.lat)*f,lon:a.lon+(b.lon-a.lon)*f,d:a.d+(b.d-a.d)*f}}
-function text(s,x,y,size,color='#eff4fa',weight=500){ctx.fillStyle=color;ctx.font=weight+' '+size+'px system-ui';ctx.fillText(s,x,y)}
-function draw(){ctx.fillStyle='#101923';ctx.fillRect(0,0,1080,1080);text('GPX DUEL',46,70,48,'#eff4fa',800);text(wallClock?'Bengaluru • original timestamps (IST)':'Two tracks • one elapsed-time clock',48,110,25,'#a9bac9');if(!tracks.length){text('Load two GPX tracks to begin',48,500,36);return}const all=tracks.flat(),lat0=all.reduce((s,p)=>s+p.lat,0)/all.length,k=Math.cos(lat0*Math.PI/180),xx=all.map(p=>p.lon*k),yy=all.map(p=>p.lat),xmin=xx.reduce((a,b)=>Math.min(a,b),Infinity),xmax=xx.reduce((a,b)=>Math.max(a,b),-Infinity),ymin=yy.reduce((a,b)=>Math.min(a,b),Infinity),ymax=yy.reduce((a,b)=>Math.max(a,b),-Infinity),scale=Math.min(940/Math.max(xmax-xmin,1e-8),650/Math.max(ymax-ymin,1e-8)),xy=p=>[540+(p.lon*k-(xmin+xmax)/2)*scale,474- (p.lat-(ymin+ymax)/2)*scale];ctx.strokeStyle='#263747';ctx.lineWidth=1;for(let i=60;i<1050;i+=80){ctx.beginPath();ctx.moveTo(i,140);ctx.lineTo(i,810);ctx.stroke()}for(let i=160;i<810;i+=80){ctx.beginPath();ctx.moveTo(40,i);ctx.lineTo(1040,i);ctx.stroke()}function line(ps,col,w){ctx.beginPath();ps.forEach((p,i)=>{let [x,y]=xy(p);if(!i||p.break)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke()}tracks.forEach((p,i)=>line(p,colors[i]+'44',4));let cs=tracks.map(current);tracks.forEach((p,i)=>line([...p.slice(0,cs[i].i+1),cs[i]],colors[i],6));cs.forEach((p,i)=>{let [x,y]=xy(p);ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fillStyle=colors[i];ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke()});ctx.fillStyle='#192532';ctx.fillRect(0,830,1080,250);text(fmt(t+(wallClock?18000:0)),45,890,44,'#fff',750);text(wallClock?'TIME (IST)':'ELAPSED',45,922,20,'#a9bac9');tracks.forEach((p,i)=>{let x=340+i*355,name=$(i?'nb':'na').value||'Runner '+(i+1);ctx.save();ctx.beginPath();ctx.rect(x,840,330,230);ctx.clip();text(name,x,875,28,colors[i],700);text(cs[i].d.toFixed(2)+' km',x,925,43,'#fff',750);text(t>=p.at(-1).t?'Finished '+fmt(p.at(-1).t+(wallClock?18000:0)):t<p[0].t?'Not started':'Running',x,960,22,'#a9bac9');ctx.restore()});text('Distance covered difference: '+Math.abs(cs[0].d-cs[1].d).toFixed(2)+' km · '+(cs[0].d>=cs[1].d?$('na').value:$('nb').value),45,1030,24,'#a9bac9');$('seek').value=t/T;$('play').textContent=running?'Pause':'Play'}
-function tick(now){if(!running)return;if(prev)t=Math.min(T,t+(now-prev)/1000*T/+$('speed').value);prev=now;draw();if(t<T)raf=requestAnimationFrame(tick);else{running=false;draw()}}
-function play(){if(running){running=false;cancelAnimationFrame(raf);draw();return}if(t>=T)t=0;running=true;prev=0;raf=requestAnimationFrame(tick)}
-$('blr').onclick=()=>{try{$('na').value='Planned route';$('nb').value='Actual run';const origin=blrDemo[0][0][2];init(...blrDemo.map(x=>prepare(x,origin)),true)}catch(e){$('status').textContent=e.message}};$('go').onclick=async()=>{try{init(await parse($('a').files[0]),await parse($('b').files[0]))}catch(e){$('status').textContent=e.message}};$('demo').onclick=()=>{try{$('na').value='Soldierathon 2025';$('nb').value='Soldierathon 2026';init(...demo.map(x=>prepare(x)))}catch(e){$('status').textContent=e.message}};$('xc').onclick=()=>{try{$('na').value='Xcountry 2025';$('nb').value='Xcountry 2026';init(...xcDemo.map(x=>prepare(x)))}catch(e){$('status').textContent=e.message}};$('play').onclick=play;$('reset').onclick=()=>{running=false;cancelAnimationFrame(raf);t=0;draw()};$('seek').oninput=()=>{t=+$('seek').value*T;draw()};$('na').oninput=$('nb').oninput=draw;function save(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}$('png').onclick=()=>c.toBlob(b=>save(b,'gpx-duel.png'));$('video').onclick=()=>{if(recording)return;try{const stream=c.captureStream(30),rec=new MediaRecorder(stream),chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{save(new Blob(chunks,{type:rec.mimeType}),'gpx-duel.webm');stream.getTracks().forEach(x=>x.stop());recording=false;for(let id of ['video','play','reset','seek','blr','demo','xc','go','speed'])$(id).disabled=false;$('status').textContent='Video exported'};running=false;cancelAnimationFrame(raf);t=0;draw();recording=true;for(let id of ['video','play','reset','seek','blr','demo','xc','go','speed'])$(id).disabled=true;rec.start();$('status').textContent='Recording replay in real time…';play();setTimeout(()=>rec.stop(),(+$('speed').value+2)*1000)}catch(e){recording=false;$('status').textContent=e.message;for(let id of ['video','play','reset','seek','blr','demo','xc','go','speed'])$(id).disabled=false}};$('blr').click();</script></html>
+function demoTrack(rows,name,i){let d=0,start=rows[0][2]/1000;let pts=rows.map((r,j)=>{let v=[r[2]/1000-start,r[0],r[1],0,r[3]||0];if(j&&!v[4])d+=hav([0,rows[j-1][0],rows[j-1][1]],v);v[3]=d;return v});return {id:uid(),name,kind:name==='Planned route'?'virtual':'recorded',start,duration:pts.at(-1)[0],distance:d,points:pts,color:colors[i],active:true,show:true,include:true}}
+function chooseDemo(data,names,mode){tracks=data.map((r,i)=>demoTrack(r,names[i],i));$('mode').value=mode;rebuild();note('Published example loaded.')}
+$('blr').onclick=()=>chooseDemo(blrDemo,['Planned route','Actual run'],'historical');
+$('demo').onclick=()=>chooseDemo(demo,['Soldierathon 2025','Soldierathon 2026'],'simultaneous');
+$('xc').onclick=()=>chooseDemo(xcDemo,['Xcountry 2025','Xcountry 2026'],'simultaneous');
+if(typeof blrDemo!=='undefined')$('blr').click();
+</script></body></html>
