@@ -70,7 +70,8 @@ function mount(root,env){
       sent=true;status.textContent="Thank you for writing to FINLIP. Your message has been received.";
       const box=el("div"),instruction=el("p","Save this private receipt somewhere secure. It will be needed to access your conversation when the reply service is available. Do not share it or paste it into public pages.");
       const code=el("textarea");code.readOnly=true;code.rows=5;code.value=JSON.stringify(receipt,null,2);code.setAttribute("aria-label","Private conversation receipt");code.style.cssText="width:100%;box-sizing:border-box";
-      box.append(instruction,code);root.append(box);
+      const link=el('a','Open private correspondence');link.href='/reader-correspondence.html';link.rel='noreferrer';
+      box.append(instruction,code,link);root.append(box);
       form.reset();for(const n of Object.values(inputs))n.value="";inputs.name.required=false;
     }catch{status.textContent="Receipt not confirmed. Your message is still in the form. A retry after a connection failure may create a duplicate.";}
     finally{busy=false;reset();controls.forEach(n=>n.disabled=sent);}
