@@ -20,3 +20,11 @@ Cloudflare does **not** propagate this context through service bindings or its S
 8. Complete deletion/export and retention policy, optional identity workflow, public sharing controls, and privacy notice. Reconcile with current main and review one coordinated release. Do not enable the live public form or publish the announcement without Anup's approval.
 
 Local tests simulate the authenticated runtime context; they are not proof of a deployed Access policy. Wrangler and the Chromium executable were unavailable in the development environment, so actual Cloudflare and browser testing remain open.
+
+## Single-Worker private test package
+
+For manual dashboard deployment, run `python staging/build_stage.py` to generate the self-contained Worker text and staging SQL; run `node staging/check_stage.mjs` to exercise the full lifecycle using actual SQLite with a synthetic Access identity.
+
+Create a new D1 database named `finlip-correspondence-stage`, execute the generated staging SQL, and create a **new** Worker of the same name. The special database marker is compulsory; the Worker fails closed if bound to the wrong database. Paste the generated Worker text. Bind that database as `CORRESPONDENCE_STAGE_DB` only. Protect all traffic to this Worker with a Cloudflare Access policy restricted to the owner, including previews. Set the environment variables `STAGING_ORIGIN` (exact HTTPS workers.dev origin), `OWNER_ACCESS_AUD` (that application's audience), `OWNER_EMAIL` (verified owner email) privately. Only then set `STAGING_ENABLED=true`. No live FINLIP routes, databases or settings are modified.
+
+The staging home contains links to the reader submission, private receipt viewer, owner inbox and curated public preview. All are behind owner Access. Use invented data only. The staging-only mock anti-spam verification is deliberately isolated and visibly identified: it tests the submission and database flow, not real Turnstile verification. The staged client sends the Access cookie on same-origin requests. Production modules continue to omit credentials when making guest/public API requests. The package is **not** a production Worker.
