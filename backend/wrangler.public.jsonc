@@ -1,0 +1,14 @@
+{
+  "name": "finlip-correspondence-staging",
+  "main": "public-entry.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "SUBMISSIONS_ENABLED": "false",
+    "GUEST_ENABLED": "false",
+    "PUBLIC_CORRESPONDENCE_ENABLED": "false"
+  }
+  // Configure a separate synthetic staging D1 binding, origin and Turnstile in private configuration.
+  // Do not deploy to the existing FINLIP run-sync worker. Never bind the admin Worker here.
+}

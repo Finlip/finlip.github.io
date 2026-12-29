@@ -1,0 +1,22 @@
+# FINLIP correspondence: staging and deployment checklist
+
+**Development only. Do not enable real messages or publish the feature until the owner approves the release.** No live reader data is required for staging.
+
+## Owner inbox authentication
+
+Checked against the official [Cloudflare Workers Access documentation](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) on 2026-12-29. Cloudflare Access supplies an authenticated context on directly protected Worker requests. The existing `ownerAllowed` rejects missing context, a different application audience and any identity other than the explicitly configured owner. It does not trust request headers for identity. There is no reason to implement a separate password or custom token parser.
+
+Cloudflare does **not** propagate this context through service bindings or its Static Assets router. Keep the owner inbox as the direct Worker entry point, with the HTML bundled as a private text import. Never serve `backend/admin/index.html` as a public asset. Protect both the production and preview URLs of the owner Worker, not the public API or existing FINLIP sync/replay worker.
+
+## Synthetic staging steps
+
+1. Create a separate staging D1 database. Apply `backend/migrations/0001_correspondence.sql` and seed only invented test readers/messages. Never reuse the active running-data database or export real correspondence into GitHub.
+2. Prepare a separate, private configuration derived from `backend/wrangler.admin.jsonc`. Leave `ADMIN_ENABLED=false` until Access is configured. Use the staging D1 binding `DB`. Choose a dedicated Worker hostname, not the current sync/replay hostname.
+3. In Workers & Pages, protect only that Worker with Access for **all traffic**, including previews. Configure a policy for the owner's verified email only. Do not switch on account-wide Access (that could affect existing public tools).
+4. Set `ADMIN_ORIGIN` to the precise HTTPS origin, `OWNER_ACCESS_AUD` to that application's audience from Access, and `OWNER_EMAIL` to the owner email. Do not commit private configuration, identifiers, credentials or tokens. Enable the admin route only after the Access policy is active.
+5. Verify via a fresh unsigned-in browser: root page, inbox API, conversation details, and mutation requests must not expose data. Verify wrong-email account and wrong-audience requests are denied; confirm the correct owner can read and moderate only invented staging records. No real reader content until the full acceptance suite is complete.
+6. Keep submission and guest services disabled by default and use a separate public Worker with the staging D1 binding. Configure allowed FINLIP origin/pages, Turnstile hostname and private secret, and explicit enable flags. Verify rate limits, spam controls, failure behavior, and receipt scope; no secret or receipt in browser URLs or logs.
+7. Test the end-to-end lifecycle on desktop and mobile: guest submits; owner reads/replies; guest retrieves/replies; owner publishes only explicitly permitted curated copy; reader withdraws consent; public endpoint immediately stops returning that copy. Confirm unauthorized access is denied and private metadata never appears on public pages.
+8. Complete deletion/export and retention policy, optional identity workflow, public sharing controls, and privacy notice. Reconcile with current main and review one coordinated release. Do not enable the live public form or publish the announcement without Anup's approval.
+
+Local tests simulate the authenticated runtime context; they are not proof of a deployed Access policy. Wrangler and the Chromium executable were unavailable in the development environment, so actual Cloudflare and browser testing remain open.

@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import worker from '../backend/public-entry.mjs';
+const origin='https://finlip.example.invalid', base='https://public.example.invalid';
+const list='/api/public/correspondence';
+function setup(t){
+ const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
+ sql.exec('PRAGMA foreign_keys=ON;');sql.exec(readFileSync(new URL('../backend/migrations/0001_correspondence.sql',import.meta.url),'utf8'));
+ const i=(q,...a)=>sql.prepare(q).run(...a);
+ i('INSERT INTO readers(id,contact_email) VALUES (?,?)','r','secret@example.invalid');
+ i('INSERT INTO conversations(id,reader_id,source_path) VALUES (?,?,?)','c','r','/test.html');
+ i("INSERT INTO guest_access(token_digest,conversation_id,expires_at) VALUES (?,?,?)",'a'.repeat(64),'c','2099-01-01');
+ i("INSERT INTO messages(id,conversation_id,sender,body,permission,chosen_name) VALUES (?,?,'reader',?,?,?)",'m1','c','PRIVATE-ORIGINAL','anonymous','PRIVATE-NAME');
+ i("INSERT INTO messages(id,conversation_id,sender,body,permission,chosen_name) VALUES (?,?,'reader',?,?,?)",'m2','c','PRIVATE-OTHER','attributed','Public Name');
+ i("INSERT INTO messages(id,conversation_id,sender,body,permission,chosen_name) VALUES (?,?,'reader',?,?,?)",'m3','c','SECRET-NONPUBLIC','private',null);
+ i("INSERT INTO publications(slug,message_id,mode,public_title,public_body,owner_response) VALUES (?,?,?,?,?,?)",'letter-one','m1','anonymous','Public title','Curated public message','Curated reply');
+ i("INSERT INTO publications(slug,message_id,mode,public_title,public_body) VALUES (?,?,?,?,?)",'letter-two','m2','attributed','Named title','Named public message');
+ let prepares=0;
+ const db={prepare(q){prepares++;const stmt=sql.prepare(q);return {bind(...a){return {async first(){return stmt.get(...a)??null},async all(){return {success:true,results:stmt.all(...a)}}};}}}};
+ const env={PUBLIC_CORRESPONDENCE_ENABLED:'true',ALLOWED_ORIGIN:origin,DB:db};
+ const call=async(path=list,{method='GET',headers={},overrides={}}={})=>{const req=new Request(base+path,{method,headers:{origin,...headers}});const r=await worker.fetch(req,{...env,...overrides});return {status:r.status,headers:r.headers,body:r.status===204?null:await r.json()};};
+ return {sql,call,prepares:()=>prepares};
+}
+test('public service disabled until explicitly enabled',async t=>{const x=setup(t);assert.equal((await x.call(list,{overrides:{PUBLIC_CORRESPONDENCE_ENABLED:'false'}})).status,503);assert.equal(x.prepares(),0);});
+test('list only curated publication excerpts; no private fields',async t=>{const x=setup(t),r=await x.call();assert.equal(r.status,200);assert.equal(r.body.publications.length,2);assert.equal(r.headers.get('Cache-Control'),'no-store');assert.equal(r.headers.get('Access-Control-Allow-Origin'),origin);assert.doesNotMatch(JSON.stringify(r.body),/SECRET|PRIVATE|secret@example|token_digest|contact_email|reader_id|conversation_id|owner_response/);assert.equal(r.body.publications.find(p=>p.slug==='letter-one').attribution,'Anonymous reader');assert.equal(r.body.publications.find(p=>p.slug==='letter-two').attribution,'Public Name');});
+test('detail returns curated title/body/reply, never original',async t=>{const x=setup(t),r=await x.call(list+'/letter-one');assert.equal(r.status,200);assert.equal(r.body.publication.owner_response,'Curated reply');assert.equal(r.body.publication.public_body,'Curated public message');assert.doesNotMatch(JSON.stringify(r.body),/PRIVATE|secret@example|token_digest|SECRET/);});
+test('withdrawal and changed consent are immediately reflected',async t=>{const x=setup(t);x.sql.prepare("UPDATE messages SET withdrawn_at='2026-12-29',permission='private' WHERE id='m1'").run();assert.equal((await x.call(list+'/letter-one')).status,404);assert.equal((await x.call()).body.publications.length,1);x.sql.prepare("UPDATE messages SET chosen_name='New name' WHERE id='m2'").run();assert.equal((await x.call(list+'/letter-two')).status,404);assert.equal((await x.call()).body.publications.length,0);});
+test('unknown slug, malformed query, extra route and SQL injection rejected',async t=>{const x=setup(t);for(const p of [list+'/missing',list+'/letter-one?x=2',list+'?offset=-1',list+'/letter-one/extra',list+'/letter-one%27',list+'?token=secret'])assert.equal((await x.call(p)).status,404);});
+test('public worker does not expose admin routes or accept writes to publication endpoint',async t=>{const x=setup(t);assert.equal((await x.call('/api/admin/inbox')).status,404);assert.equal((await x.call(list,{method:'POST'})).status,405);assert.equal((await x.call(list,{headers:{origin:'https://evil.invalid'}})).status,403);assert.equal(x.prepares(),0);});
+test('no guest or submission endpoint enabled through public dispatcher accidentally',async t=>{const x=setup(t);assert.equal((await x.call('/api/submissions',{method:'POST'})).status,503);assert.equal((await x.call('/api/guest/conversations/10000000-0000-4000-8000-000000000001')).status,503);});
+test('pagination and CORS preflight',async t=>{const x=setup(t);assert.deepEqual((await x.call(list+'?offset=50')).body.publications,[]);assert.equal((await x.call(list,{method:'OPTIONS'})).status,204);});
