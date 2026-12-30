@@ -20,6 +20,13 @@ replace("if(p==='/admin'&&!u.search)return ADMINENTRY.worker.fetch(new Request(o
 replace("if(p.startsWith('/api/admin/'))return ADMIN.worker.fetch(req,common,ctx);","if(p.startsWith('/api/admin/'))return ADMIN.worker.fetch(req,common,stageCtx);")
 replace('all requests have already passed owner Access','all requests have already passed the synthetic password gate')
 # Only home needs a same-origin sign-out form. All other HTML retains existing CSP.
-replace('if(p===\'/\'&&!u.search)return stagePage(HOME,origin);',"""if(p==='/'&&!u.search)return respond(HOME.replaceAll('__STAGE_ORIGIN__',origin).replace('<hr>','<form action="/stage-logout" method="post"><button type="submit">Sign out</button></form><hr>'),200,'text/html; charset=utf-8',{'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"});""")
+replace('if(p===\'/\'&&!u.search)return stagePage(HOME,origin);',"""if(p==='/'&&!u.search)return respond(HOME.replaceAll('__STAGE_ORIGIN__',origin).replace('<hr>','<form action="/stage-logout" method="post"><button type="submit">Sign out</button></form><script src="/stage-auth.js"></script><hr>'),200,'text/html; charset=utf-8',{'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"});""")
+replace(" if(env.STAGING_ENABLED!=='true'||typeof origin!=='string'||!/^https:\\/\\/[a-z0-9-]+\\.[a-z0-9-]+\\.workers\\.dev$/.test(origin)||u.origin!==origin||!env.CORRESPONDENCE_STAGE_DB)return respond('Private staging is disabled or not configured.',503);",r"""
+ if(env.STAGING_ENABLED!=='true')return respond('Stage check 1: enabled flag',503);
+ if(typeof origin!=='string'||!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(origin))return respond('Stage check 2: origin format',503);
+ if(u.origin!==origin)return respond('Stage check 3: origin mismatch',503);
+ if(!env.CORRESPONDENCE_STAGE_DB)return respond('Stage check 4: database binding',503);""")
+replace("if(!validSecret(env.STAGING_SECRET))return respond('Private staging is disabled or not configured.',503);","if(!validSecret(env.STAGING_SECRET))return respond('Stage check 5: secret format',503);")
+
 (out/'password-staging-worker.mjs').write_text(s)
 (out/'FINLIP_Correspondence_Password_Staging_Worker.txt').write_text(s)

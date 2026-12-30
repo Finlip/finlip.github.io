@@ -20,7 +20,15 @@ assert.equal((await call('/api/admin/inbox',{context:{access:{aud:'synthetic-pas
 assert.equal((await call('/',{envOverride:{STAGING_ENABLED:'false'}})).status,503);
 assert.equal((await call('/',{envOverride:{STAGING_SECRET:'weak'}})).status,503);
 assert.equal((await call('/',{base:'https://preview-correspondence.example.workers.dev'})).status,503);
-assert.match(await (await call('/')).text(),/Staging password/);
+let loginPage=await call('/');
+assert.match(await loginPage.text(),/src="\/stage-auth.js"/);
+assert.match(loginPage.headers.get('Content-Security-Policy'),/script-src 'self'/);
+let authScript=await call('/stage-auth.js',{authenticated:false});
+assert.equal(authScript.status,200);
+const client=await authScript.text();
+assert.match(client,/mode:'cors'/);
+assert.match(client,/credentials:'same-origin'/);
+assert.equal((await signIn(secret,{headers:{origin:'null','content-type':'application/x-www-form-urlencoded'}})).status,403);
 assert.equal((await signIn('11'.repeat(32))).status,403);
 assert.equal((await signIn(secret,{headers:{origin:'https://evil.invalid','content-type':'application/x-www-form-urlencoded'}})).status,403);
 let login=await signIn(secret);
@@ -40,7 +48,7 @@ assert.equal((await call('/api/submissions',{method:'POST',body:{body:'No'},head
 assert.equal((await call('/stage-logout')).status,403);
 let logout=await call('/stage-logout',{method:'POST'});
 assert.equal(logout.status,303);assert.match(logout.headers.get('Set-Cookie'),/Max-Age=0/);
-assert.match(await (await call('/')).text(),/Private staging/);
+assert.match(await (await call('/')).text(),/src="\/stage-auth.js"/);
 assert.match(await (await call('/admin')).text(),/PRIVATE STAGING/);
 assert.match(await (await call('/assets/finlip-guest.mjs')).text(),/credentials:'same-origin'/);
 let r=await call('/api/submissions',{method:'POST',body:{body:'Synthetic test letter',permission:'anonymous',name:'Test name',sourcePath:'/',turnstileToken:'synthetic-stage-token'}});
