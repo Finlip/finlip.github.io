@@ -20,6 +20,10 @@ export async function guestRequest(fetcher,endpoint,receipt,action='',body,offse
   if(data?.conversation?.id!==receipt.conversationId||!Array.isArray(data.messages)||data.messages.length>50||!['new','open','archived'].includes(data.conversation.state)||!(data.nextOffset===null||Number.isInteger(data.nextOffset)&&data.nextOffset===offset+50)||data.messages.some(m=>!m||!uuid.test(m.id)||!['reader','owner'].includes(m.sender)||typeof m.body!=='string'))throw Error('Invalid conversation response.');
   return data;
 }
+export async function readReceiptFile(file){
+  if(!file||typeof file.text!=='function'||!Number.isFinite(file.size)||file.size<=0||file.size>2048)throw Error('Choose a private receipt file of up to 2 KB.');
+  return parseReceipt(await file.text());
+}
 export function mount(root,env=window){
   if(root.dataset.mounted)return;root.dataset.mounted='true';
   const d=env.document,endpoint=root.dataset.finlipGuestEndpoint||'',enabled=validGuestEndpoint(endpoint);
@@ -29,7 +33,8 @@ export function mount(root,env=window){
   const status=el('p','',{class:'status',role:'status','aria-live':'polite'});
   const access=el('section'),form=el('form'),paste=el('textarea','',{rows:'5',maxlength:'2048',autocomplete:'off',spellcheck:'false',autocapitalize:'none',required:''});
   const open=el('button','Open conversation',{type:'submit'});
-  form.append(label('Private receipt',paste),open);access.append(el('h2','Open a conversation'),form);
+  const file=el('input',undefined,{type:'file',accept:'.json,application/json,text/plain'});
+  form.append(label('Private receipt',paste),label('Or choose a saved receipt file (read locally, not uploaded)',file),open);access.append(el('h2','Open a conversation'),form);
   const view=el('section');view.hidden=true;
   const heading=el('h2','Conversation'),summary=el('p','',{class:'notice'}),messages=el('div');
   const controls=el('div',undefined,{class:'actions'}),more=button('Load more',()=>load(nextOffset,true)),refresh=button('Refresh',()=>load(0)),lock=button('Lock and clear',clear);
@@ -38,7 +43,7 @@ export function mount(root,env=window){
   const replyConsent=permissionControls('private',null,false),send=el('button','Send reply',{type:'submit'});
   replyForm.append(el('h3','Reply'),label('Your message',body),replyConsent.box,send);view.append(heading,summary,controls,messages,replyForm);
   root.append(access,view,status);
-  let receipt=null,busy=false,generation=0,controller=null,nextOffset=null;
+  let receipt=null,busy=false,generation=0,controller=null,nextOffset=null,fileVersion=0;
   function permissionControls(value,name,existing=true){
     const box=el('fieldset');box.append(el('legend','Publication permission'));
     const select=el('select');
@@ -51,15 +56,15 @@ export function mount(root,env=window){
     box.append(label('Permission',select),nameLabel,el('p',existing?'Changing permission removes any published copy until it is reviewed again.':'Your reply arrives privately, even if you permit later publication.',{class:'notice'}));
     return {box,select,chosen,payload:()=>({permission:select.value,name:select.value==='attributed'?chosen.value.trim():null})};
   }
-  function setBusy(v){busy=v;for(const b of root.querySelectorAll('button'))if(b!==lock)b.disabled=v||!enabled;more.disabled=v||nextOffset===null||!enabled;}
-  function clear(){generation++;controller?.abort();controller=null;receipt=null;busy=false;nextOffset=null;paste.value='';body.value='';replyConsent.select.value='private';replyConsent.chosen.value='';replyConsent.select.dispatchEvent(new env.Event('change'));messages.replaceChildren();summary.textContent='';view.hidden=true;access.hidden=false;more.hidden=true;status.textContent='Conversation locked. Your receipt and displayed messages have been cleared.';setBusy(false);}
+  function setBusy(v){busy=v;file.disabled=v||!enabled;for(const b of root.querySelectorAll('button'))if(b!==lock)b.disabled=v||!enabled;more.disabled=v||nextOffset===null||!enabled;}
+  function clear(){generation++;fileVersion++;file.value='';controller?.abort();controller=null;receipt=null;busy=false;nextOffset=null;paste.value='';body.value='';replyConsent.select.value='private';replyConsent.chosen.value='';replyConsent.select.dispatchEvent(new env.Event('change'));messages.replaceChildren();summary.textContent='';view.hidden=true;access.hidden=false;more.hidden=true;status.textContent='Conversation locked. Your receipt and displayed messages have been cleared.';setBusy(false);}
   function render(data,append){
     if(!append)messages.replaceChildren();
-    summary.textContent='Status: '+data.conversation.state+(data.conversation.state==='archived'?' · This conversation is closed for new replies.':'');
+    summary.textContent='Conversation reference: '+data.conversation.id.slice(0,8)+' · Status: '+data.conversation.state+(data.conversation.state==='archived'?' · This conversation is closed for new replies.':'');
     replyForm.hidden=data.conversation.state==='archived';
     for(const m of data.messages){
       const article=el('article',undefined,{class:m.sender==='owner'?'owner':'reader'});
-      article.append(el('h3',m.sender==='owner'?'FINLIP':'You'),el('p',String(m.created_at??''),{class:'muted'}));
+      article.append(el('h3',m.sender==='owner'?'FINLIP':'You'),el('p',String(m.created_at??'')+' · Message '+m.id.slice(0,8),{class:'muted'}));
       if(m.title)article.append(el('strong',String(m.title)));
       article.append(el('p',m.body,{class:'message-body'}));
       if(m.sender==='reader'){
@@ -89,6 +94,11 @@ export function mount(root,env=window){
     catch(e){if(g===generation)status.textContent=e.message;}
     finally{if(g===generation)setBusy(false);}
   }
+  file.addEventListener('change',async()=>{if(!enabled||busy)return;const selected=file.files?.[0],v=++fileVersion,g=generation;if(!selected)return;
+    try{const parsed=await readReceiptFile(selected);if(v!==fileVersion||g!==generation||busy)return;paste.value=JSON.stringify(parsed,null,2);status.textContent='Receipt loaded locally. Conversation reference: '+parsed.conversationId.slice(0,8)+'. Select Open conversation.';}
+    catch(e){if(v===fileVersion&&g===generation)status.textContent=e.message;}
+    finally{if(v===fileVersion)file.value='';}
+  });
   form.addEventListener('submit',e=>{e.preventDefault();if(!enabled||busy)return;try{receipt=parseReceipt(paste.value);}catch(e){status.textContent=e.message;return;}load(0);});
   replyForm.addEventListener('submit',e=>{e.preventDefault();if(!body.value.trim())return;mutate('/reply',{body:body.value.trim(),...replyConsent.payload()},'Reply received.');});
   env.addEventListener('pagehide',clear);

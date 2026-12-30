@@ -24,6 +24,11 @@ async function submitMessage(fetcher,endpoint,payload){
   return {conversationId:r.conversationId,guestAccessToken:r.guestAccessToken,expiresAt:r.expiresAt};
 }
 
+function receiptFileName(receipt){
+  if(typeof receipt?.conversationId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(receipt.conversationId))throw Error('Invalid receipt.');
+  return 'finlip-receipt-'+receipt.conversationId.slice(0,8).toLowerCase()+'.json';
+}
+
 function mount(root,env){
   if(root.dataset.finlipCorrespondenceReady)return;
   root.dataset.finlipCorrespondenceReady="true";
@@ -68,15 +73,22 @@ function mount(root,env){
     try{
       const receipt=await submitMessage(env.fetch.bind(env),endpoint,payload);
       sent=true;status.textContent="Thank you for writing to FINLIP. Your message has been received.";
-      const box=el("div"),instruction=el("p","Save this private receipt somewhere secure. It will be needed to access your conversation when the reply service is available. Do not share it or paste it into public pages.");
+      const box=el("div"),instruction=el("p","Save this private receipt before leaving this page. It is the key to your conversation. Do not share it. A downloaded receipt is an unencrypted file: keep it somewhere private.");
+      const ref=el("strong","Conversation reference: "+receipt.conversationId.slice(0,8));
       const code=el("textarea");code.readOnly=true;code.rows=5;code.value=JSON.stringify(receipt,null,2);code.setAttribute("aria-label","Private conversation receipt");code.style.cssText="width:100%;box-sizing:border-box";
-      const link=el('a','Open private correspondence');link.href='/reader-correspondence.html';link.rel='noreferrer';
-      box.append(instruction,code,link);root.append(box);
+      const actions=el("div");actions.style.cssText="display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin:.5rem 0";
+      const copy=el("button","Copy private receipt");copy.type="button";
+      const download=el("button","Download private receipt");download.type="button";
+      const saveStatus=el("p","");saveStatus.setAttribute("role","status");saveStatus.setAttribute("aria-live","polite");
+      copy.addEventListener("click",async()=>{try{await env.navigator.clipboard.writeText(code.value);saveStatus.textContent="Receipt copied. Save it somewhere private.";}catch{code.focus();code.select();saveStatus.textContent="Receipt selected. Copy it using your browser controls.";}});
+      download.addEventListener("click",()=>{let url;try{url=env.URL.createObjectURL(new env.Blob([code.value],{type:"application/json"}));const a=el("a");a.href=url;a.download=receiptFileName(receipt);box.append(a);a.click();a.remove();saveStatus.textContent="Receipt download requested. Keep the file private.";}catch{saveStatus.textContent="Download unavailable. Copy the receipt instead.";}finally{if(url)env.setTimeout(()=>env.URL.revokeObjectURL(url),1000);}});
+      const link=el('a','Open private correspondence');link.href='/reader-correspondence.html';link.rel='noreferrer';link.target='_blank';
+      actions.append(copy,download,link);box.append(ref,instruction,code,actions,saveStatus);root.append(box);
       form.reset();for(const n of Object.values(inputs))n.value="";inputs.name.required=false;
     }catch{status.textContent="Receipt not confirmed. Your message is still in the form. A retry after a connection failure may create a duplicate.";}
     finally{busy=false;reset();controls.forEach(n=>n.disabled=sent);}
   });
   try{widget=env.turnstile.render(challenge,{sitekey,action:"finlip-submit",callback:t=>{token=t;refresh();},"expired-callback":()=>{token="";refresh();},"error-callback":()=>{token="";refresh();status.textContent="Spam verification unavailable. Your text has not been sent.";}});}catch{status.textContent="Spam verification unavailable. Your text has not been sent.";}
 }
-export {prepareSubmission,validEndpoint,submitMessage,mount};
+export {prepareSubmission,validEndpoint,submitMessage,receiptFileName,mount};
 if(typeof document!=='undefined'){const start=()=>document.querySelectorAll('[data-finlip-correspondence-path]').forEach(root=>mount(root,window));if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();}

@@ -1,4 +1,4 @@
-import {prepareSubmission,validEndpoint,submitMessage} from '../assets/finlip-correspondence.mjs';
+import {prepareSubmission,validEndpoint,submitMessage,receiptFileName} from '../assets/finlip-correspondence.mjs';
 async function tests(){
  const passed=[];function check(n,v){if(!v)throw Error(n);passed.push(n);}
  const base={body:" A message ",permission:"private"};
@@ -15,6 +15,9 @@ async function tests(){
  const receipt={received:true,conversationId:"12345678-1234-1234-1234-123456789abc",guestAccessToken:"a".repeat(64),expiresAt:"2099-01-01"};
  const result=await submitMessage(async(u,o)=>{call=o;return {status:201,json:async()=>receipt}},endpoint,p);
  check("valid receipt",result.guestAccessToken===receipt.guestAccessToken);
+ check("download filename contains only short reference",receiptFileName(result)==="finlip-receipt-12345678.json"&&!receiptFileName(result).includes(result.guestAccessToken));
+ let invalidFilename=false;try{receiptFileName({conversationId:"../../x"})}catch{invalidFilename=true}
+ check("reject invalid filename reference",invalidFilename);
  check("privacy-conscious request",call.credentials==="omit"&&call.redirect==="error"&&call.referrerPolicy==="no-referrer"&&call.cache==="no-store");
  for(const [n,f] of [["server failure",async()=>({status:503})],["network failure",async()=>{throw Error("offline")}],["invalid receipt",async()=>({status:201,json:async()=>({received:true})})]]){let bad=false;try{await submitMessage(f,endpoint,p)}catch{bad=true}check(n,bad);}
  return passed;

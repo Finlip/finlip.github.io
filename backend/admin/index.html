@@ -9,7 +9,7 @@
 </style></head><body>
 <div class="shell"><aside><div class="brand">FINLIP<small>Owner workspace</small></div><nav id="filters" aria-label="Conversation filters"></nav><div class="aside-note">Owner access required</div></aside>
 <main class="main"><header><div><h1>Reader inbox</h1><p class="sub" id="summary"></p></div><span class="demo">Private</span></header><div id="notice" role="status" style="padding:8px 24px;overflow-wrap:anywhere"></div>
-<div class="content"><section class="panel" aria-label="Conversations"><div class="list-head"><div class="spread"><h3 id="listTitle">All conversations</h3><span class="meta" id="listCount"></span></div><input class="search" id="search" type="search" aria-label="Search conversations" placeholder="Search previews on this page"></div><div id="items" role="group" aria-label="Conversations"></div></section>
+<div class="content"><section class="panel" aria-label="Conversations"><div class="list-head"><div class="spread"><h3 id="listTitle">All conversations</h3><span class="meta" id="listCount"></span></div><input class="search" id="search" type="search" aria-label="Search conversations" placeholder="Search previews or conversation reference"></div><div id="items" role="group" aria-label="Conversations"></div></section>
 <section class="panel" aria-label="Selected conversation" id="details"></section></div></main></div>
 <dialog id="publishDialog"><form id="publishForm"><h2>Review public copy</h2><p class="note" id="publishConsent"></p><label>URL slug<input type="text" id="slug" required maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><label>Public title<input id="publicTitle" type="text" required maxlength="300"></label><label>Public text<textarea id="publicBody" required maxlength="50000"></textarea></label><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" id="reviewed" required> I have reviewed this copy for privacy and consent.</label><p class="note">Check that all identifying details have been removed for anonymous publication.</p><div class="actions"><button type="button" class="btn" id="cancelPublish">Cancel</button><button class="btn primary" type="submit">Publish</button></div></form></dialog>
 <script>
@@ -62,14 +62,14 @@ function pages(parent,start,count,go){
 function list(){
  const q=$('search').value.toLowerCase();
  const shown=rows.filter(r=>(filter==='All'||r.state===filter.toLowerCase())&&
-   [r.preview,r.source_path,r.kind].join(' ').toLowerCase().includes(q));
+   [r.preview,r.source_path,r.kind,r.id].join(' ').toLowerCase().includes(q));
  $('listTitle').textContent=filter+' · page '+(offset/50+1);
  $('listCount').textContent=shown.length+' shown';
  $('items').replaceChildren();
  for(const r of shown){
    const b=button('',()=>run(()=>detail(r.id)),'entry');
    b.setAttribute('aria-pressed',String(selected===r.id));
-   b.append(el('span','tag',r.state),el('span','entry-title',r.source_path),el('span','preview',r.preview));
+   b.append(el('span','tag',r.state),el('span','entry-title',r.source_path),el('span','meta','Conversation '+r.id.slice(0,8)),el('span','preview',r.preview));
    $('items').append(b);
  }
  if(!shown.length)$('items').append(el('p','empty','No matches on this page.'));
@@ -88,14 +88,14 @@ async function detail(id,start=0){
  if(c?.id!==id||!Array.isArray(messages))throw Error('Conversation unavailable.');
  selected=id;list();
  const d=$('details'),head=el('div','thread-head');
- head.append(el('h2','',c.source_path),el('p','sub',c.kind+' · '+c.state+' · '+c.created_at+' UTC'));
+ head.append(el('h2','',c.source_path),el('p','sub','Conversation '+c.id.slice(0,8)+' · '+c.kind+' · '+c.state+' · '+c.created_at+' UTC'));
  if(c.contact_email)head.append(el('p','note',c.contact_email+(c.email_verified_at?' (verified email)':' (unverified email)')));
  d.replaceChildren(head);
  const thread=el('div','section thread');
  for(const m of messages){
    const owner=m.sender==='owner';
    const card=el('div',owner?'message owner':'message');
-   card.append(el('strong','',owner?'You':m.chosen_name||'Reader'),el('div','meta',m.created_at+' UTC · '+(m.withdrawn_at?'Withdrawn':m.permission)));
+   card.append(el('strong','',owner?'You':m.chosen_name||'Reader'),el('div','meta',m.created_at+' UTC · Message '+m.id.slice(0,8)+' · '+(m.withdrawn_at?'Withdrawn':m.permission)));
    if(m.title)card.append(el('h3','',m.title));
    card.append(el('p','',m.body));
    if(m.published_slug)card.append(button('Unpublish '+m.published_slug,()=>{
