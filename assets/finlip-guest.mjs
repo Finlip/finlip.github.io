@@ -9,12 +9,13 @@ export function parseReceipt(text,now=Date.now()){
 }
 export function validGuestEndpoint(v){return typeof v==='string'&&/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev$/.test(v);}
 export async function guestRequest(fetcher,endpoint,receipt,action='',body,offset=0,signal){
-  if(!validGuestEndpoint(endpoint)||!uuid.test(receipt.conversationId)||! /^[a-f0-9]{64}$/.test(receipt.guestAccessToken))throw Error('Conversation service is not configured.');
+  const account=receipt.account===true;
+  if(!validGuestEndpoint(endpoint)||!uuid.test(receipt.conversationId)||(!account&&! /^[a-f0-9]{64}$/.test(receipt.guestAccessToken)))throw Error('Conversation service is not configured.');
   if(action&&!/^\/(?:reply|messages\/[a-f0-9-]{36}\/(?:consent|withdraw))$/.test(action))throw Error('Invalid action.');
   if(!Number.isInteger(offset)||offset<0||offset>999999)throw Error('Invalid page.');
-  const url=endpoint+'/api/guest/conversations/'+receipt.conversationId+(action||'?offset='+offset);
-  const r=await fetcher(url,{method:action?'POST':'GET',headers:{'Authorization':'Bearer '+receipt.guestAccessToken,...(action?{'Content-Type':'application/json'}:{})},...(action?{body:JSON.stringify(body)}:{}),credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal});
-  if(!r.ok){if(r.status===401||r.status===404)throw Error('Conversation unavailable. Check your private receipt.');if(r.status===409)throw Error('Change not confirmed. Refresh the conversation before trying again.');throw Error('The request could not be confirmed. Your message has not been cleared.');}
+  const url=endpoint+(account?'/api/reader/conversations/':'/api/guest/conversations/')+receipt.conversationId+(action||'?offset='+offset);
+  const r=await fetcher(url,{method:action?'POST':'GET',headers:{...(account?{}:{'Authorization':'Bearer '+receipt.guestAccessToken}),...(action?{'Content-Type':'application/json'}:{})},...(action?{body:JSON.stringify(body)}:{}),credentials:account?'same-origin':'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal});
+  if(!r.ok){if(r.status===401||r.status===404)throw Error(account?'Conversation unavailable. Sign in again or return to My correspondence.':'Conversation unavailable. Check your private receipt.');if(r.status===409)throw Error('Change not confirmed. Refresh the conversation before trying again.');throw Error('The request could not be confirmed. Your message has not been cleared.');}
   const data=await r.json();
   if(action){if(data?.ok!==true)throw Error('Change not confirmed.');return data;}
   if(data?.conversation?.id!==receipt.conversationId||!Array.isArray(data.messages)||data.messages.length>50||!['new','open','archived'].includes(data.conversation.state)||!(data.nextOffset===null||Number.isInteger(data.nextOffset)&&data.nextOffset===offset+50)||data.messages.some(m=>!m||!uuid.test(m.id)||!['reader','owner'].includes(m.sender)||typeof m.body!=='string'))throw Error('Invalid conversation response.');
@@ -26,6 +27,7 @@ export async function readReceiptFile(file){
 }
 export function mount(root,env=window){
   if(root.dataset.mounted)return;root.dataset.mounted='true';
+  const accountId=root.dataset.accountConversation||'';
   const d=env.document,endpoint=root.dataset.finlipGuestEndpoint||'',enabled=validGuestEndpoint(endpoint);
   const el=(tag,text,attrs={})=>{const n=d.createElement(tag);if(text!==undefined)n.textContent=text;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n;};
   const label=(text,input)=>{const l=el('label',text);l.append(input);return l;};
@@ -38,7 +40,7 @@ export function mount(root,env=window){
   const view=el('section');view.hidden=true;
   const heading=el('h2','Conversation'),summary=el('p','',{class:'notice'}),messages=el('div');
   const controls=el('div',undefined,{class:'actions'}),more=button('Load more',()=>load(nextOffset,true)),refresh=button('Refresh',()=>load(0)),lock=button('Lock and clear',clear);
-  controls.append(refresh,lock,more);more.hidden=true;
+  controls.append(refresh,lock,more);if(accountId){lock.textContent='Return to my correspondence';lock.addEventListener('click',()=>env.location.assign('/account'));}more.hidden=true;
   const replyForm=el('form'),body=el('textarea','',{rows:'5',maxlength:'50000',required:''});
   const replyConsent=permissionControls('private',null,false),send=el('button','Send reply',{type:'submit'});
   replyForm.append(el('h3','Reply'),label('Your message',body),replyConsent.box,send);view.append(heading,summary,controls,messages,replyForm);
@@ -57,7 +59,7 @@ export function mount(root,env=window){
     return {box,select,chosen,payload:()=>({permission:select.value,name:select.value==='attributed'?chosen.value.trim():null})};
   }
   function setBusy(v){busy=v;file.disabled=v||!enabled;for(const b of root.querySelectorAll('button'))if(b!==lock)b.disabled=v||!enabled;more.disabled=v||nextOffset===null||!enabled;}
-  function clear(){generation++;fileVersion++;file.value='';controller?.abort();controller=null;receipt=null;busy=false;nextOffset=null;paste.value='';body.value='';replyConsent.select.value='private';replyConsent.chosen.value='';replyConsent.select.dispatchEvent(new env.Event('change'));messages.replaceChildren();summary.textContent='';view.hidden=true;access.hidden=false;more.hidden=true;status.textContent='Conversation locked. Your receipt and displayed messages have been cleared.';setBusy(false);}
+  function clear(){generation++;fileVersion++;file.value='';controller?.abort();controller=null;receipt=null;busy=false;nextOffset=null;paste.value='';body.value='';replyConsent.select.value='private';replyConsent.chosen.value='';replyConsent.select.dispatchEvent(new env.Event('change'));messages.replaceChildren();summary.textContent='';view.hidden=true;access.hidden=!!accountId;more.hidden=true;status.textContent='Conversation locked. Your receipt and displayed messages have been cleared.';setBusy(false);}
   function render(data,append){
     if(!append)messages.replaceChildren();
     summary.textContent='Conversation reference: '+data.conversation.id.slice(0,8)+' · Status: '+data.conversation.state+(data.conversation.state==='archived'?' · This conversation is closed for new replies.':'');
@@ -103,6 +105,7 @@ export function mount(root,env=window){
   replyForm.addEventListener('submit',e=>{e.preventDefault();if(!body.value.trim())return;mutate('/reply',{body:body.value.trim(),...replyConsent.payload()},'Reply received.');});
   env.addEventListener('pagehide',clear);
   setBusy(false);
+  if(accountId&&enabled&&uuid.test(accountId)){access.hidden=true;receipt={conversationId:accountId,account:true};load(0);}
   if(!enabled){paste.disabled=true;status.textContent='Development preview. The private conversation service is not enabled. Do not paste a real receipt.';}
 }
 if(typeof document!=='undefined'){const start=()=>document.querySelectorAll('[data-finlip-guest-endpoint]').forEach(n=>mount(n));if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();}

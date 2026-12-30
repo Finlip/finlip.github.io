@@ -47,15 +47,22 @@ async function handle(req,env,deps){
     const v=await verification.json();
     if(v.success!==true||v.hostname!==env.TURNSTILE_HOSTNAME||v.action!=="finlip-submit")return reply(403,{error:"Please complete spam verification again."});
     const c=await deps.credentials(),db=env.DB;
-    const results=await db.batch([
+    const identity=deps.readerSubject;
+    const setup=identity?[
+      db.prepare("INSERT INTO readers(id,contact_email,identity_confirmed_at) SELECT ?,?,CURRENT_TIMESTAMP WHERE NOT EXISTS (SELECT 1 FROM reader_identities WHERE provider='lichess' AND subject=?)").bind(c.readerId,s.email,identity),
+      db.prepare("INSERT OR IGNORE INTO reader_identities(provider,subject,reader_id) VALUES ('lichess',?,?)").bind(identity,c.readerId),
+      db.prepare("UPDATE readers SET contact_email=COALESCE(?,contact_email) WHERE id=(SELECT reader_id FROM reader_identities WHERE provider='lichess' AND subject=?)").bind(s.email,identity),
+      db.prepare("INSERT INTO conversations(id,reader_id,kind,source_path) SELECT ?,reader_id,?,? FROM reader_identities WHERE provider='lichess' AND subject=?").bind(c.conversationId,s.kind,s.sourcePath,identity)
+    ]:[
       db.prepare("INSERT INTO readers(id,contact_email) VALUES (?,?)").bind(c.readerId,s.email),
-      db.prepare("INSERT INTO conversations(id,reader_id,kind,source_path) VALUES (?,?,?,?)").bind(c.conversationId,c.readerId,s.kind,s.sourcePath),
+      db.prepare("INSERT INTO conversations(id,reader_id,kind,source_path) VALUES (?,?,?,?)").bind(c.conversationId,c.readerId,s.kind,s.sourcePath)];
+    const results=await db.batch([...setup,
       db.prepare("INSERT INTO messages(id,conversation_id,sender,body,title,permission,chosen_name) VALUES (?,?,'reader',?,?,?,?)").bind(c.messageId,c.conversationId,s.body,s.title,s.permission,s.name),
       db.prepare("INSERT INTO guest_access(token_digest,conversation_id,expires_at) VALUES (?,?,?)").bind(c.digest,c.conversationId,c.expires)
     ]);
-    if(!Array.isArray(results)||results.length!==4||results.some(r=>r.success!==true))throw Error("write failed");
+    if(!Array.isArray(results)||results.length!==setup.length+2||results.some(r=>r.success!==true))throw Error("write failed");
     return reply(201,{received:true,conversationId:c.conversationId,guestAccessToken:c.token,expiresAt:c.expires});
   }catch{return reply(503,{error:"Submission could not be confirmed. Please retain your text and try again later."});}
 }
 export {handle,validate,readJson};
-export default {fetch(req,env){return handle(req,env,{read:readJson,fetch:globalThis.fetch.bind(globalThis),credentials,response:(status,body,headers)=>new Response(body===null?null:JSON.stringify(body),{status,headers})});}};
+export default {fetch(req,env,readerSubject=null){return handle(req,env,{readerSubject,read:readJson,fetch:globalThis.fetch.bind(globalThis),credentials,response:(status,body,headers)=>new Response(body===null?null:JSON.stringify(body),{status,headers})});}};

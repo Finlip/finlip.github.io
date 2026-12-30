@@ -36,13 +36,13 @@ new="if(typeof document!=='undefined'){const mountAll=()=>document.querySelector
 subjs=replace(subjs,old,new).replace('sitekey,action:"finlip-submit"','sitekey,size:"flexible",action:"finlip-submit"')
 # Give readers a helpful rate-limit response without accepting unexpected errors.
 subjs=replace(subjs,'if(response.status!==201)throw Error("Receipt not confirmed.");','if(response.status===429)throw Error("Daily correspondence limit reached. Please try another day.");if(response.status!==201)throw Error("Receipt not confirmed.");')
-subjs=replace(subjs,'}catch{status.textContent="Receipt not confirmed. Your message is still in the form. A retry after a connection failure may create a duplicate.";}','}catch(e){status.textContent=e.message==="Daily correspondence limit reached. Please try another day."?e.message:"Receipt not confirmed. Your message is still in the form. A retry after a connection failure may create a duplicate.";}')
+subjs=replace(subjs,'}catch{status.textContent="Receipt not confirmed. Your message is still in the form. A retry after a connection failure may create a duplicate.";}','}catch(e){status.textContent=(e.message==="Daily correspondence limit reached. Please try another day."||e.message==="Your sign-in changed or expired. Copy your draft before signing in again.")?e.message:"Receipt not confirmed. Your message is still in the form. A retry after a connection failure may create a duplicate.";}')
 code='// FINLIP PUBLIC CORRESPONDENCE · PRODUCTION. No owner endpoints.\n'
 code+=wrap('SUB',sub,'','{worker,handle,readJson,credentials}')
 code+=wrap('GUEST',guest,'const readJson=SUB.readJson;','{worker}')
 code+=wrap('PUBLIC',public,'','{worker}')
-for k,v in [('READER',reader),('SUBJS',subjs),('GUESTJS',read('assets/finlip-guest.mjs')),('PUBLICJS',read('production/public-list.js'))]:code+=lit(k,v)
-code+=read('production/public-runtime.mjs')
+for k,v in [('READER',reader),('SUBJS',subjs),('GUESTJS',read('assets/finlip-guest.mjs')),('PUBLICJS',read('production/public-list.js')),('ACCOUNTJS',read('production/reader-account.js'))]:code+=lit(k,v)
+code+=read('production/reader-lichess.mjs')+'\n'+read('production/public-runtime.mjs')
 assert 'STAGE_' not in code and 'passwordStageGate' not in code and 'OWNER_SESSION_SECRET' not in code and 'ownerOAuthStart' not in code
 (out/'public-worker.mjs').write_text(code);(out/'FINLIP_Correspondence_Public_Worker.txt').write_text(code)
 

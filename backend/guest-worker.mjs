@@ -1,8 +1,8 @@
 // Private guest correspondence API. Never enable until staging and abuse controls are verified.
 import { readJson } from './submission-worker.mjs';
 const id = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
-const route = new RegExp('^/api/guest/conversations/('+id+')(?:/(reply|messages/('+id+')/(consent|withdraw)))?$');
-const scope = "EXISTS (SELECT 1 FROM guest_access g WHERE g.conversation_id=c.id AND g.token_digest=? AND g.revoked_at IS NULL AND julianday(g.expires_at)>julianday('now'))";
+const route = new RegExp('^/api/(?:guest|reader)/conversations/('+id+')(?:/(reply|messages/('+id+')/(consent|withdraw)))?$');
+const receiptScope = "EXISTS (SELECT 1 FROM guest_access g WHERE g.conversation_id=c.id AND g.token_digest=? AND g.revoked_at IS NULL AND julianday(g.expires_at)>julianday('now'))";
 async function digestToken(token){
   const b=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)));
   return Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
@@ -36,12 +36,16 @@ async function guest(req,env,deps){
   const method=action?'POST':'GET';
   if(req.method==='OPTIONS')return reply(204,null,{'Access-Control-Allow-Methods':method+', OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'300'});
   if(req.method!==method)return reply(405,{error:'Method not allowed.'},{'Allow':method+', OPTIONS'});
+  const accountRoute=u.pathname.startsWith('/api/reader/');
+  const subject=accountRoute?deps.readerSubject:null;
   const auth=req.headers.get('authorization')||'';
-  if(!/^Bearer [0-9a-f]{64}$/.test(auth))return reply(401,{error:'A valid private receipt is required.'});
+  if(accountRoute&&!subject)return reply(401,{error:'Sign in with Lichess to continue.'});
+  const scope=accountRoute?"EXISTS (SELECT 1 FROM reader_identities i WHERE i.reader_id=c.reader_id AND i.provider='lichess' AND i.subject=?)":receiptScope;
+  if(!accountRoute&&!/^Bearer [0-9a-f]{64}$/.test(auth))return reply(401,{error:'A valid private receipt is required.'});
   if(action&&!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return reply(415,{error:'JSON required.'});
   const db=env.DB;
   try{
-    const digest=await deps.digest(auth.slice(7)),now=deps.now();
+    const digest=accountRoute?subject:await deps.digest(auth.slice(7)),now=deps.now();
     const conversation=await db.prepare("SELECT c.id,c.kind,c.source_path,c.state,c.created_at FROM conversations c WHERE c.id=? AND "+scope).bind(cid,digest).first();
     if(!conversation)return reply(404,{error:'Conversation not available. Check your private receipt.'});
     if(!action){
@@ -76,4 +80,4 @@ async function guest(req,env,deps){
   }catch{return reply(503,{error:'The conversation request could not be completed.'});}
 }
 export { guest, digestToken };
-export default {fetch(req,env){return guest(req,env,{read:readJson,digest:digestToken,now:()=>new Date().toISOString(),uuid:()=>crypto.randomUUID(),response:(status,body,headers)=>new Response(body===null?null:JSON.stringify(body),{status,headers})});}};
+export default {fetch(req,env,readerSubject=null){return guest(req,env,{readerSubject,read:readJson,digest:digestToken,now:()=>new Date().toISOString(),uuid:()=>crypto.randomUUID(),response:(status,body,headers)=>new Response(body===null?null:JSON.stringify(body),{status,headers})});}};
