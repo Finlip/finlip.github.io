@@ -21,7 +21,7 @@ def home(html):
         'Spam verification uses the real Cloudflare Turnstile service. The messages and database remain synthetic staging only.')
         .replace('data-sitekey="synthetic-stage"','data-sitekey="__STAGE_SITEKEY__"')
         .replace('<script src="/assets/stage-mock.js"></script>',
-            '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>'))
+            '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>'))
 def submission(js):
     # Defer setup until the actual Turnstile script has loaded; retain the
     # normal fail-closed form when the external service is unavailable.
