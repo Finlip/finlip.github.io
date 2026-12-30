@@ -42,3 +42,24 @@ Browser acceptance update: Vivaldi's native form POST sent a null Origin despite
 ## Receipt usability after real staging test
 
 The owner successfully exercised submission, replies, anonymous publication and withdrawal. Two invented publications initially became confused because the receipt for one conversation was mistaken for another; the D1 record IDs confirmed the discrepancy. The small follow-up displays the same eight-character conversation reference on receipts, reader views and inbox entries, with searchable IDs and message references. It provides an explicit copy and local JSON download action, and the reader can choose a receipt file (read in the browser only, never uploaded). File and clipboard use are voluntary, no receipt in URLs or tracking, and the download is clearly identified as unencrypted private data. This does not change any backend authorization or production deployment.
+
+### Private staging v4: real Turnstile
+
+The v4 build keeps the password gate and synthetic-only database marker. Create a
+separate Managed Turnstile widget for the exact staging hostname, without
+pre-clearance. Configure `STAGE_TURNSTILE_SITEKEY` (Text) and
+`STAGE_TURNSTILE_SECRET` (Secret) on the staging Worker only. The site key
+is inserted into the homepage; the secret remains server-side. The real
+Siteverify API checks success, hostname and action before any message is written.
+No simulated challenge or test key is accepted by the v4 wrapper. Existing
+reader and owner routes do not load Turnstile. Submissions fail closed if the
+widget is unavailable or the token is invalid, expired or already used.
+
+Build: `python staging/build_turnstile_stage.py`. Deploy only
+`FINLIP_Correspondence_Staging_Worker_v4.txt` to the existing staging Worker.
+Check for `passwordStageGate` and `STAGE_TURNSTILE_SITEKEY` before deploy.
+The synthetic v3 rollback remains separate (not suitable for public traffic).
+Verify the staging login, actual widget, message receipt and owner inbox using
+invented data. Local `node staging/check_turnstile_stage.mjs` uses a mocked
+upstream solely to test the verification contract and the full message lifecycle;
+real Cloudflare challenge acceptance still requires a deployed browser test.
