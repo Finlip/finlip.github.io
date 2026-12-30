@@ -63,3 +63,23 @@ Verify the staging login, actual widget, message receipt and owner inbox using
 invented data. Local `node staging/check_turnstile_stage.mjs` uses a mocked
 upstream solely to test the verification contract and the full message lifecycle;
 real Cloudflare challenge acceptance still requires a deployed browser test.
+
+### Private staging v5: Lichess owner identity
+
+The whole staging site still requires its existing staging password. The owner
+inbox and every owner API now separately require an authenticated Lichess
+account matching `OWNER_LICHESS_ID` (lowercase stable account ID). Configure that
+as Text and generate a separate 32-byte random hex `OWNER_SESSION_SECRET` as
+Secret; do not reuse the staging password. The authorization-code PKCE flow
+requests no scopes, verifies the signed short-lived state cookie and authenticates
+the returned account through Lichess `/api/account`. The token is discarded and
+revoked immediately where possible. The authorization callback can complete
+cross-site only using the signed flow cookie, and it never returns messages.
+The four-hour owner session is host-only, Secure, HttpOnly and SameSite=Strict.
+Stage sign-out clears both stage and owner cookies. Only the authorized owner
+can enter the inbox; all test reader functionality and real Turnstile remain.
+No new database tables or bindings needed. Build with
+`python staging/build_lichess_stage.py`; check
+`node staging/check_lichess_stage.mjs` (mock upstream) and the prior tests.
+Deploy the v5 TXT only to the private stage and test with the authorized
+Lichess account. Never expose this synthetic staging build publicly.
