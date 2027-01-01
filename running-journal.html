@@ -266,7 +266,7 @@ function jGeoDot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
 function jOppositeMatches(groups,d0,D){
  const step=Math.max(15,D/5000),radius=25,maxJump=Math.max(100,step*3),nodes=[];let sub=0;
  if(step>45)return {pairs:[],reason:'Track is too long for reliable automatic scanning. Inspect a shorter recorded activity.'};
- for(let g=0;g<groups.length;g++){let previous=null,last=null,part=[];function finish(){if(part.length>=3){for(let i=1;i+1<part.length;i++){const a=part[i-1],b=part[i],c=part[i+1],u=jGeoUnit(a.xyz,b.xyz),v=jGeoUnit(b.xyz,c.xyz);if(!u||!v||jGeoDot(u,v)<.35)continue;const dir=jGeoUnit(a.xyz,c.xyz);if(dir)nodes.push({...b,dir,sub,g})}}part=[];last=null;sub++}
+ for(let g=0;g<groups.length;g++){let previous=null,last=null,part=[];function finish(){if(part.length>=3){for(let i=1;i+1<part.length;i++){const a=part[i-1],b=part[i],c=part[i+1],u=jGeoUnit(a.xyz,b.xyz),v=jGeoUnit(b.xyz,c.xyz);if(!u||!v||jGeoDot(u,v)<.35){sub++;continue}const dir=jGeoUnit(a.xyz,c.xyz);if(dir)nodes.push({...b,dir,sub,g})}}part=[];last=null;sub++}
   for(let k=0;k<groups[g].length;k++){const x=groups[g][k],xyz=jGeoXYZ(x[2],x[3]),d=x[1]-d0;if(previous&&jGeoLen(previous,xyz)>maxJump)finish();previous=xyz;
    if(!last||jGeoLen(last.xyz,xyz)>=step){const b={xyz,d,k};if(last&&d<=last.d){finish()}part.push(b);last=b}
   }finish();if(nodes.length>9000)return {pairs:[],reason:'Too many usable route samples for safe local matching.'};
