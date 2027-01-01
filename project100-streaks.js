@@ -1,7 +1,7 @@
 'use strict';
 // Project 100 streak selection and calendar aggregation. Distances in metres; elapsed seconds; IST dates represented as local calendar coordinates.
 function buildProject100Streaks(live, archive, thresholdKm = 100) {
-  if (![20,50,80,100,120,135,150,160,170,175].includes(thresholdKm)) throw Error('Unsupported weekly threshold');
+  if (!Number.isFinite(thresholdKm)||thresholdKm<=0||thresholdKm>1000) throw Error('Unsupported weekly threshold');
   const thresholdM=thresholdKm*1000;
   const DAY=86400,WEEK=7*DAY;
   const sec=s=>Date.parse(s+'T00:00:00Z')/1000;
