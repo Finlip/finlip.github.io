@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),B=require('../project6400-calendar.js'),BS=require('../project6400-bs.js'),P=require('../project6400-public-v1.js'),H=require('../project100-history-totals-v1.js');
+const start=B.date('2026-04-13'),end=B.date('2027-04-15')+0.25;
+const d={start,end,archiveEnd:B.date('2026-07-01'),values:Array(Math.ceil(end-start)).fill(10000)};d.values[d.values.length-1]=2500;
+const a=H.report(d,'AD','year',start,Math.ceil(end));
+assert.equal(a.total,(Math.floor(end)-start)*10000+2500);assert.equal(a.rows.length,2);assert.ok(a.rows.every(x=>x.partial));
+const b=H.report(d,'BS','year',B.date('2026-04-14'),B.date('2027-04-14'));assert.equal(b.rows.length,1);assert.equal(b.rows[0].name,'2083 BS');assert.equal(b.total,3650000);assert.equal(b.rows[0].partial,false);
+const m=H.report(d,'BS','month',B.date('2026-04-14'),B.date('2027-04-14'));assert.equal(m.rows.length,12);assert.equal(m.total,b.total);assert.equal(m.rows.find(x=>x.name==='Ashadh 2083').metres,320000);assert.equal(m.rows.find(x=>x.name==='Mangsir 2083').metres,290000);
+const ds=H.report(d,'BS','day',B.date('2026-04-14'),B.date('2026-04-17'));assert.equal(ds.rows.length,3);assert.equal(ds.rows[0].name,'3 Baisakh 2083 BS');assert.equal(ds.total,30000);
+const e=H.report(d,'BS','year',start,Math.ceil(end));assert.ok(e.omitted>1);assert.equal(e.covered+e.omitted,e.end-e.start);
+const f=H.report(d,'AD','month',B.date('2027-04-01'),Math.ceil(end));assert.equal(f.total,142500);assert.equal(f.rows[0].partial,true);
+const pub=P.merge(require('../running-distance-history.json'),null);const y=BS.calendar(2080);const z=H.report(pub,'BS','year',y.start,y.end);assert.ok(Math.abs(z.total-4643234.1)<.01);assert.equal(z.rows[0].assumed,true);
+const early=H.report(pub,'AD','year',B.date('2009-01-01'),B.date('2019-01-01'));assert.equal(early.start,B.date('2018-05-01'));assert.equal(early.rows.length,1);assert.equal(early.rows[0].partial,true);
+assert.throws(()=>H.report(d,'AD','day',start,start-1));console.log('All-history totals conserve distance; AD/BS real boundaries, partial day, unknown BS dates, precoverage and archive-only verified.');
