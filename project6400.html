@@ -6,7 +6,7 @@ for(let f=0;f<8;f++){const x=document.createElement('span');x.textContent='abcde
 const order=new Map(TOUR.map((s,i)=>[s,i]));for(let rank=7;rank>=0;rank--)for(let file=0;file<8;file++){
  const s=rank*8+file,i=order.get(s),b=document.createElement('button');b.type='button';b.className='sq'+((rank+file)%2===0?' dark':'')+(i>=51?' bonus':'');b.setAttribute('data-square',square(s));const step=document.createElement('span');step.className='step';step.textContent=i<51?'W'+(i+1):'+'+(i+1);const mark=document.createElement('span');mark.className='mark';const a=document.createElement('span');a.className='amount';const name=document.createElement('span');name.className='name';name.textContent=square(s);b.append(step,mark,a,name);b.onclick=()=>{selected=i;renderSelection()};$('board').append(b);cells[i]={b,mark,a};
 }
-$('path').setAttribute('points',TOUR.map(s=>[(s%8+.5)*100,(7-(s>>3)+.5)*100].join(',')).join(' '));$('showTour').onchange=()=>{$('route').hidden=!$('showTour').checked};
+$('path').setAttribute('points',TOUR.map(s=>[(s%8+.5)*100,(7-(s>>3)+.5)*100].join(',')).join(' '));$('showTour').onchange=()=>{$('route').toggleAttribute('hidden',!$('showTour').checked)};
 function set(id,v){$(id).textContent=v}
 function renderSelection(){
  cells.forEach((c,i)=>{c.b.classList.toggle('selected',i===selected);c.b.setAttribute('aria-pressed',String(i===selected))});const s=state?.cells[selected];set('detailTitle',(selected<51?'Week '+(selected+1):'Surplus square '+(selected+1))+' · '+square(TOUR[selected]));
