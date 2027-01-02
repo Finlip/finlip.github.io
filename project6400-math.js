@@ -32,9 +32,12 @@ function summarize(d){
  for(let i=0;i<12;i++){const a=Date.UTC(2027,i,1)/1000,b=Date.UTC(2027,i+1,1)/1000;let total=null;if(cut>a){const p=getPeriod(mm,a,b-a,asOf);total=intCurve(p,Math.min(cut,b)-a);monthTotal+=total}
  months.push({month:i+1,total,done:cut>=b})}
  const total=base+surplus;if(Math.abs(monthTotal-total)>.05)throw Error('Weekly and monthly chart totals do not reconcile');
+ let remaining=Math.max(0,surplus-13*UNIT),repairUsed=0;
+ // Extra surplus first fills the 13 designated slots, then completed weekly shortfalls from highest weekly number to lowest.
+ for(const w of weeks.slice().reverse()){w.actualCredit=w.credit;w.repair=0;if(w.done&&w.credit<UNIT&&remaining>0){w.repair=Math.min(UNIT-w.credit,remaining);w.credit+=w.repair;remaining-=w.repair;repairUsed+=w.repair}}
  const cells=[...weeks,...bonus.slice().reverse()],filled=cells.filter(x=>x.credit>=UNIT-1e-5).length;
  let prefix=0;while(prefix<weeks.length&&weeks[prefix].credit>=UNIT-1e-5)prefix++;
- return {sync:d.lastSyncedAt,cut,started:cut>START,total,base,surplus,early,late,overflow:Math.max(0,surplus-13*UNIT),monthTotal,months,weeks,bonus,cells,filled,weeklyFilled:weeks.filter(x=>x.credit>=UNIT-1e-5).length,bonusFilled:bonus.filter(x=>x.credit>=UNIT-1e-5).length,prefix};
+ return {sync:d.lastSyncedAt,cut,started:cut>START,total,base,surplus,early,late,repairUsed,overflow:remaining,actualWeeklyFilled:weeks.filter(x=>x.actualCredit>=UNIT-1e-5).length,monthTotal,months,weeks,bonus,cells,filled,weeklyFilled:weeks.filter(x=>x.credit>=UNIT-1e-5).length,bonusFilled:bonus.filter(x=>x.credit>=UNIT-1e-5).length,prefix};
 }
 const api={TOUR,square,plus,summarize,UNIT,START,FIRST,END,DAY,WEEK,iso};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.P6400=api;
