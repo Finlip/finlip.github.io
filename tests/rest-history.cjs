@@ -19,6 +19,8 @@ assert.equal(a.days[4].crossedIn,true);assert.equal(f.classify(a.days[4],'load',
 assert.deepEqual(f.totals(a.days,'load',30),{rest:1,relative:3,running:1,unknown:2,days:7,combined:4});
 const re=f.normalizeSnapshot(JSON.parse(JSON.stringify(a)),'2025-01-07');assert.equal(re.days[2].loadSource,'mixed');assert.deepEqual(re.days[2].estimateRange,[14,43]);assert.equal(re.historyMode,true);
 assert.equal(f.readLoadHistory(raw,'2025-01-06').through,'2025-01-06');
+const bounded=f.aggregateHistory(f.readLoadHistory({...raw,coverageIntervals:[...raw.coverageIntervals,{from:'2025-01-02',through:'2025-01-04',kind:'assumed'}]},'2025-01-07'));
+assert.equal(bounded.days[0].coverageState,'observed');assert.equal(bounded.days[1].coverageState,'assumed');assert.equal(f.classify(bounded.days[1],'load',30),'rest');assert.equal(bounded.days[3].coverageState,'verified');
 assert.throws(()=>f.readLoadHistory({...raw,runs:[raw.runs[0],raw.runs[0]]},'2025-01-07'),/Duplicate/);
 assert.throws(()=>f.readLoadHistory({...raw,runs:[{...raw.runs[0],estimateRange:[50,10]}]},'2025-01-07'),/range/);
 assert.throws(()=>f.readLoadHistory({...raw,coverageIntervals:[{from:'2024-01-01',through:'2025-01-07',kind:'verified'}]},'2025-01-07'),/coverage/);
