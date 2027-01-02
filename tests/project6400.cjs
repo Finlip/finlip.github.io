@@ -18,3 +18,16 @@ bad=dataset(runs,FIRST+2*WEEK);bad.months[0].totalM+=50;bad.months[0].points.at(
 let big=[];for(let i=0;i<51;i++)big.push(rr(FIRST+i*WEEK,FIRST+i*WEEK+60,130000));
 s=summarize(dataset(big,END));assert.equal(s.base,5100000);assert.equal(s.surplus,1530000);assert.equal(s.overflow,230000);assert.equal(s.filled,64);assert.equal(s.prefix,51);assert.equal(s.total,6630000);assert.equal(s.bonus.at(-1).step,52);assert.equal(s.bonus.at(-1).credit,100000);
 console.log('Valid a1 knight tour (51 weekly outer, square 52 adjacent to the plus, 12 central plus); boundary allocation, missed week, surplus, partial and annual/monthly consistency passed.');
+
+const missed=[];
+for(let i=0;i<51;i++){
+ let km=i===12?80000:i===39?70000:100000;
+ missed.push(rr(FIRST+i*WEEK,FIRST+i*WEEK+60,km));
+}
+missed.push(rr(START,START+60,1325000)); // 1,300 pool + 25 km
+s=summarize(dataset(missed,END));assert.equal(s.bonusFilled,13);assert.equal(s.weeks[39].repair,25000);assert.equal(s.weeks[12].repair,0);assert.equal(s.weeks[39].total,70000);assert.equal(s.weeks[39].credit,95000);assert.equal(s.actualWeeklyFilled,49);assert.equal(s.weeklyFilled,49);assert.equal(s.repairUsed,25000);assert.equal(s.overflow,0);
+missed.push(rr(START+100,START+160,25000));s=summarize(dataset(missed,END));assert.equal(s.weeks[39].repair,30000);assert.equal(s.weeks[12].repair,20000);assert.equal(s.total,6400000);assert.equal(s.filled,64);assert.equal(s.actualWeeklyFilled,49);assert.equal(s.repairUsed,50000);assert.equal(s.overflow,0);
+const before=FIRST+12*WEEK+DAY;
+s=summarize(dataset(missed,before));assert.equal(s.weeks[12].total,80000);assert(!s.weeks[12].done);assert.equal(s.weeks[12].repair,0);assert.equal(s.overflow,50000);
+s=summarize(dataset(missed,FIRST+13*WEEK));assert.equal(s.weeks[12].repair,20000);assert.equal(s.overflow,30000);
+console.log('Reverse surplus repair passed: latest completed shortfall first, no current/future week repair, actual mileage unchanged, 6,400 exactly fills 64 squares.');
