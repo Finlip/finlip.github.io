@@ -18,3 +18,9 @@ for(const mode of ['AD','BS']){
 const fallback=P.merge(o,{...live,weeks:[]});assert.equal(fallback.end,a);assert(fallback.liveError);assert.equal(P.rows(fallback,'AD').at(-1).year,2026);
 assert.throws(()=>P.validate({...o,distanceMetres:[0]}));assert.throws(()=>P.validate({...o,recordedBeforeCoverage:[['2025-01-01',20]]}));assert.throws(()=>P.validate({...o,distanceMetres:o.distanceMetres.map((x,i)=>i?x:-1)}));
 console.log('Public archive merge, exact boundary, partial day, AD/BS rows, coverage and replay verified.');
+const revised={...o,through:'2026-06-30',distanceMetres:o.distanceMetres.concat([20000,20000])};
+const shifted=P.merge(revised,{...live,months:live.months.filter(x=>x.startDate!=='2026-06-01')});
+assert.equal(shifted.liveError,null);
+assert.equal(shifted.end,m.end);
+assert.deepEqual(shifted.values,m.values);
+console.log('Monthly feed beginning July 1, intersecting June 29 week, exact join verified.');
