@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),R=require('../rest-days-calendar-v1.js');
+const html=fs.readFileSync(path.join(__dirname,'..','rest-days.html'),'utf8'),js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const f=new Function('RestCalendar',js.slice(0,js.indexOf('const $=id'))+';return {scopedDays,periodGroups,normalizeSnapshot,totals,parseCSV}')(R);
+const c=f.parseCSV('date,distance_km,training_load,sport\n2026-04-13,5,22,run\n2026-04-14,6,40,run\n2026-05-15,4,,run','2026-04-12','2026-05-16','2026-05-16');
+const ys=f.periodGroups(c.days,'yearly','BS');assert.deepEqual(ys.map(([k])=>k),['BS:2083','BS:2082']);assert.equal(ys[1][1].length,2);assert.equal(ys[0][1].length,33);
+const ms=f.periodGroups(f.scopedDays(c,'BS:2083','BS'),'monthly','BS');assert.deepEqual(ms.map(([k])=>k),['BS:2083-02','BS:2083-01']);assert.equal(ms[1][1].length,31);assert.equal(ms[0][1].length,2);
+const t=f.totals(c.days,'load',30);assert.deepEqual(t,{days:35,rest:32,relative:1,running:1,unknown:1,combined:33});
+for(const k of ['rest','relative','running','unknown','days','combined'])assert.equal(ys.reduce((s,[,d])=>s+f.totals(d,'load',30)[k],0),t[k]);
+assert.equal(R.label('BS:2083-01'),'Baisakh 2083 BS');assert.match(R.dateLabel('2026-04-14','BS'),/^1 Baisakh 2083 BS/);
+assert.equal(R.key('2027-04-14','BS','monthly'),'AD:2027-04');assert.equal(R.label('AD:2027-04'),'2027-04 AD (BS unavailable)');
+assert.equal(R.key('1932-04-14','BS','yearly'),'AD:1932');assert.equal(R.yearKey('BS:2083-01'),'BS:2083');
+assert.equal(f.scopedDays(c,'recent:7','BS').length,7);
+console.log('BS filtering, calendar boundary conservation, unavailable date fallback and rest classifications passed.');
