@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),J=require('../journal-calendar-v1.js');
+const rs=[{date:'2026-05-15',note:'C',id:'c'},{date:'2026-04-14',note:'',id:'b'},{date:'2026-04-13',note:'A',id:'a'},{date:'2027-04-14',id:'d'}];
+assert.deepEqual(J.periods(rs,'BS','yearly'),['AD:2027','BS:2083','BS:2082']);
+assert.deepEqual(J.periods(rs,'BS','monthly','BS:2083'),['BS:2083-02','BS:2083-01']);
+assert.deepEqual(J.filter(rs,'BS','BS:2083','BS:2083-01').map(r=>r.id),['b']);
+assert.deepEqual(J.filter(rs,'AD','all','all','1 baisakh 2083').map(r=>r.id),['b']);
+assert.deepEqual(J.filter(rs,'BS','all','all','2026-04-13',true).map(r=>r.id),['a']);
+assert.equal(J.date('2026-04-14','BS'),'1 Baisakh 2083 BS (2026-04-14 AD)');
+assert.equal(J.date('2027-04-14','BS'),'2027-04-14 AD (BS unavailable)');
+assert.equal(J.date('2026-02-30','BS'),'Date unavailable');
+assert.equal(J.href('a b','BS'),'running-journal.html?run=a%20b&calendar=BS');
+assert.equal(J.href('a b','AD'),'running-journal.html?run=a%20b');
+console.log('Journal BS date boundaries, valid and unsupported dates, filters, searches and stable links verified.');
