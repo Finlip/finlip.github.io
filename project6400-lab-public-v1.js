@@ -96,7 +96,7 @@ $('saveVideo').onclick=async()=>{
 async function refresh(){
  stop();set('status','Loading Anup’s public running history…');$('refresh').disabled=true;
  try{
-  if(!archive){const a=await fetch('running-distance-history.json?v=20270102',{credentials:'omit'});if(!a.ok)throw Error('Historical archive unavailable');archive=await a.json();P.validate(archive);}
+  if(!archive){const a=await fetch('running-distance-history.json?v=20270102b',{credentials:'omit'});if(!a.ok)throw Error('Historical archive unavailable');archive=await a.json();P.validate(archive);}
   let live=null;try{const r=await fetch('https://finlip-api.anupok.workers.dev/api/running/charts',{cache:'no-store',credentials:'omit'});if(!r.ok)throw Error();live=await r.json();}catch{}
   const joined=P.merge(archive,live),rows={AD:P.rows(joined,'AD'),BS:P.rows(joined,'BS')};
   // Do not replace an already valid, newer live snapshot with a failed refresh.
