@@ -13,6 +13,16 @@
 <script src="project100-personal.js?v=1"></script>
 <script>
 'use strict';
+function syncProjectCalendar(mode,updateCurrent=false){
+ if(new URLSearchParams(location.search).get('mode')==='personal'||window.P100Embedded)return;
+ window.P100CalendarMode=mode;
+ for(const h of document.querySelectorAll('#journalEntries [data-ad-date]')){
+  const d=h.dataset.adDate;let label=d;
+  if(mode==='BS'&&window.P100Bikram){try{const bs=P100Bikram.labelDate(d);label=bs.endsWith(' BS')?bs+' ('+d+' AD)':bs;}catch{}}
+  h.textContent=label;
+ }
+ window.FinlipCalendarNav?.apply(mode,updateCurrent);
+}
 async function startProject100() {
 const personalMode=new URLSearchParams(location.search).get('mode')==='personal'||!!window.P100Embedded;
 let data,archive=null,archiveError=false;
@@ -46,6 +56,7 @@ if(!personalMode){
  const section=document.getElementById('week-insights'),disclosure=document.getElementById('wiDisclosure');
  section.hidden=false;let started=false;
  const loadScript=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Comparison code unavailable'));document.head.append(s);});
+ loadScript('finlip-calendar-nav-v1.js').then(()=>syncProjectCalendar(window.P100CalendarMode||'AD')).catch(()=>{});
  const histSection=document.getElementById('history-totals'),histDisclosure=document.getElementById('htDisclosure');
  histSection.hidden=false;let histStarted=false;
  async function openTotals(){if(histStarted||!histDisclosure.open)return;histStarted=true;try{
@@ -87,7 +98,7 @@ const streakLabel=s=>s.summary?'All imported weeks · '+s.startDate+' – '+s.en
 let currentStreak=personalMode?streaks[0]:streaks.find(s=>s.active)||streaks[0];
 const timeLabel=personalMode?data.timezone:'IST';const fmtSync=()=>personalMode?new Date(Date.parse(data.lastSyncedAt)+data.offset*60000).toLocaleString('en-GB',{timeZone:'UTC'})+' '+timeLabel:new Date(data.lastSyncedAt).toLocaleString('en-GB',{timeZone:data.timezone})+' IST';
 function activateStreak(s){
- selectedStreak=s;$('streakChoice').value=s.id;
+ selectedStreak=s;$('streakChoice').value=s.id;if(!personalMode)syncProjectCalendar(state.calendar);
  const cal=state.calendar==='BS'?P100Bikram.forStreak(s):s;
  for(const k of KINDS){periods[k]=(k==='week'?s.weeks:cal[k==='month'?'months':'years']).map(p=>convert(p,k));state.selection[k]=new Set((personalMode&&s.summary?periods[k].slice(-12):periods[k]).map(p=>p.id));}
  if(!periods[state.period].length)state.period='week';
@@ -276,13 +287,13 @@ $('mp4').onclick=async()=>{
 };
 
 function selectionCode(){return btoa(JSON.stringify({calendar:state.calendar,threshold,streak:selectedStreak.id,period:state.period,view:state.view,normalize:state.normalize,selection:{week:[...state.selection.week],month:[...state.selection.month],year:[...state.selection.year]},overlay:[...state.overlay],targets:state.targets,rolling:state.rolling,frac:state.frac,reveal:state.reveal}));}
-$('share').onclick=async()=>{const s=selectionCode();try{await navigator.clipboard.writeText(s);$('tooltip').textContent='Selection code copied. Restore it under Data and method.';}catch{$('restoreText').value=s;$('restoreText').closest('details').open=true;$('restoreText').select();$('status').textContent='Copy the highlighted selection code.';}};$('restore').onclick=async()=>{try{const s=JSON.parse(atob($('restoreText').value.trim()));if(!KINDS.includes(s.period)||!['worms','bars'].includes(s.view))throw Error();const k=s.threshold===undefined?100:Number(s.threshold);if(!THRESHOLDS.includes(k))throw Error();const candidates=streakBuilder(k);const st=s.streak?candidates.find(x=>x.id===s.streak):candidates.find(x=>x.id==='2026-06-29')||candidates.find(x=>x.active)||candidates[0];const requested=s.calendar??'AD';if(!['AD','BS'].includes(requested)||(personalMode&&requested==='BS')||!st)throw Error();if(requested==='BS')await loadBikram();const c=requested==='BS'?P100Bikram.forStreak(st):st;if(!(s.period==='week'?st.weeks:c[s.period==='month'?'months':'years']).length)throw Error();state.calendar=requested;$('mainCalendar').value=requested;changeThreshold(k,st.id);state.period=s.period;state.view=s.view;state.normalize=!!s.normalize;$('normalize').checked=state.normalize;for(const k of KINDS)state.selection[k]=new Set(periods[k].filter(p=>!Array.isArray(s.selection?.[k])||s.selection[k].includes(p.id)).map(p=>p.id));state.overlay=new Set(overlayDefs.filter(([k])=>s.overlay.includes(k)).map(([k])=>k));document.querySelectorAll('[data-overlay]').forEach(e=>e.checked=state.overlay.has(e.dataset.overlay));for(const k of KINDS)state.targets[k]=s.targets?.[k]==null?null:Math.max(0,Number(s.targets[k])||0);state.rolling=[28,30,31].includes(s.rolling)?s.rolling:30;$('rollingDays').value=state.rolling;setupMode();state.reveal=!!s.reveal;$('reveal').checked=state.reveal;changeFrac(Number(s.frac)||0);$('status').textContent='Selection restored.';}catch{$('status').textContent='Invalid selection code.';}};
+$('share').onclick=async()=>{const s=selectionCode();try{await navigator.clipboard.writeText(s);$('tooltip').textContent='Selection code copied. Restore it under Data and method.';}catch{$('restoreText').value=s;$('restoreText').closest('details').open=true;$('restoreText').select();$('status').textContent='Copy the highlighted selection code.';}};$('restore').onclick=async()=>{try{const s=JSON.parse(atob($('restoreText').value.trim()));if(!KINDS.includes(s.period)||!['worms','bars'].includes(s.view))throw Error();const k=s.threshold===undefined?100:Number(s.threshold);if(!THRESHOLDS.includes(k))throw Error();const candidates=streakBuilder(k);const st=s.streak?candidates.find(x=>x.id===s.streak):candidates.find(x=>x.id==='2026-06-29')||candidates.find(x=>x.active)||candidates[0];const requested=s.calendar??'AD';if(!['AD','BS'].includes(requested)||(personalMode&&requested==='BS')||!st)throw Error();if(requested==='BS')await loadBikram();const c=requested==='BS'?P100Bikram.forStreak(st):st;if(!(s.period==='week'?st.weeks:c[s.period==='month'?'months':'years']).length)throw Error();state.calendar=requested;$('mainCalendar').value=requested;changeThreshold(k,st.id);if(!personalMode)syncProjectCalendar(requested,true);state.period=s.period;state.view=s.view;state.normalize=!!s.normalize;$('normalize').checked=state.normalize;for(const k of KINDS)state.selection[k]=new Set(periods[k].filter(p=>!Array.isArray(s.selection?.[k])||s.selection[k].includes(p.id)).map(p=>p.id));state.overlay=new Set(overlayDefs.filter(([k])=>s.overlay.includes(k)).map(([k])=>k));document.querySelectorAll('[data-overlay]').forEach(e=>e.checked=state.overlay.has(e.dataset.overlay));for(const k of KINDS)state.targets[k]=s.targets?.[k]==null?null:Math.max(0,Number(s.targets[k])||0);state.rolling=[28,30,31].includes(s.rolling)?s.rolling:30;$('rollingDays').value=state.rolling;setupMode();state.reveal=!!s.reveal;$('reveal').checked=state.reveal;changeFrac(Number(s.frac)||0);$('status').textContent='Selection restored.';}catch{$('status').textContent='Invalid selection code.';}};
 $('syncStamp').textContent=personalMode?(data.saved.sample?'Sample data snapshot: ':'Private data snapshot: ')+fmtSync():'Last update: '+fmtSync()+' · Next update: Whenever finlip wants to.';if(window.ResizeObserver)new ResizeObserver(()=>render()).observe(canvas);else window.addEventListener('resize',render);if(!personalMode){
  $('mainCalendarControls').hidden=false;
  $('mainCalendar').onchange=async()=>{const target=$('mainCalendar').value,old=state.calendar,weekSelection=new Set(state.selection.week);if(target===old)return;
   $('mainCalendar').disabled=true;
   try{if(target==='BS'){ $('mainCalendarStatus').textContent='Loading BS calendar…';await loadBikram(); }
-   const id=selectedStreak?.id;state.calendar=target;const ht=$('htCalendar');if(!document.getElementById('htControls').hidden&&ht.value!==target){ht.value=target;ht.onchange?.();}if(changeThreshold(threshold,id)){state.selection.week=new Set(periods.week.filter(p=>weekSelection.has(p.id)).map(p=>p.id));setupMode();}
+   const id=selectedStreak?.id;state.calendar=target;const ht=$('htCalendar');if(!document.getElementById('htControls').hidden&&ht.value!==target){ht.value=target;ht.onchange?.();}if(changeThreshold(threshold,id)){state.selection.week=new Set(periods.week.filter(p=>weekSelection.has(p.id)).map(p=>p.id));setupMode();}syncProjectCalendar(target,true);
   }catch(e){state.calendar=old;$('mainCalendar').value=old;$('mainCalendarStatus').textContent=e.message;console.warn(e);}
   finally{$('mainCalendar').disabled=false;}
  };
@@ -311,7 +322,7 @@ if(personalMode){
 async function loadJournalSection(){
  if(new URLSearchParams(location.search).get('mode')==='personal'||window.P100Embedded)return;
  const section=document.getElementById('journal'),list=document.getElementById('journalEntries');section.hidden=false;
- try{const res=await fetch('https://finlip-api.anupok.workers.dev/api/journal?page=0',{cache:'no-store'});if(!res.ok)throw Error();const data=await res.json();if(!Array.isArray(data.runs))throw Error();list.replaceChildren();if(!data.runs.length){list.textContent='No published runs yet.';return;}let prev='';for(const r of data.runs.slice(0,12)){if(r.date!==prev){const h=document.createElement('h3');h.style.fontSize='15px';h.textContent=r.date;list.append(h);prev=r.date;}const d=document.createElement('div');d.style.cssText='border-top:1px solid var(--line);padding:11px 0';const a=document.createElement('a');a.href='running-journal.html?run='+encodeURIComponent(r.id);const time=new Date(r.startSec*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});a.textContent=(r.title||'Run')+' · '+time+' IST · '+(r.distanceM/1000).toFixed(2)+' km';d.append(a);if(r.note){const p=document.createElement('p');p.textContent=r.note.length>250?r.note.slice(0,250)+'…':r.note;d.append(p);}list.append(d);}
+ try{const res=await fetch('https://finlip-api.anupok.workers.dev/api/journal?page=0',{cache:'no-store'});if(!res.ok)throw Error();const data=await res.json();if(!Array.isArray(data.runs))throw Error();list.replaceChildren();if(!data.runs.length){list.textContent='No published runs yet.';return;}let prev='';for(const r of data.runs.slice(0,12)){if(r.date!==prev){const h=document.createElement('h3');h.style.fontSize='15px';h.dataset.adDate=r.date;h.textContent=r.date;list.append(h);prev=r.date;}const d=document.createElement('div');d.style.cssText='border-top:1px solid var(--line);padding:11px 0';const a=document.createElement('a');a.href='running-journal.html?run='+encodeURIComponent(r.id);const time=new Date(r.startSec*1000).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});a.textContent=(r.title||'Run')+' · '+time+' IST · '+(r.distanceM/1000).toFixed(2)+' km';d.append(a);if(r.note){const p=document.createElement('p');p.textContent=r.note.length>250?r.note.slice(0,250)+'…':r.note;d.append(p);}list.append(d);}syncProjectCalendar(window.P100CalendarMode||'AD');
  }catch(e){list.textContent='The journal is being connected to COROS. The personal FIT viewer is already available.';}
 }
 loadJournalSection();
