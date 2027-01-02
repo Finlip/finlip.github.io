@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),N=require('../finlip-calendar-nav-v1.js');
+const b='https://finlip.github.io/project100.html?v=123&calendar=BS#journal';
+assert.equal(N.mode(b),'BS');assert.equal(N.mode('https://finlip.github.io/project100.html'),'AD');
+assert.equal(N.rewrite('running-journal.html?run=abc#labOpposite',b,'BS'),'/running-journal.html?run=abc&calendar=BS#labOpposite');
+assert.equal(N.rewrite('/running-journal.html?run=abc&calendar=BS#labOpposite',b,'AD'),'/running-journal.html?run=abc#labOpposite');
+assert.equal(N.rewrite('project100.html?mode=personal',b,'BS'),'project100.html?mode=personal');
+assert.equal(N.rewrite('https://finlip-api.anupok.workers.dev/admin',b,'BS'),'https://finlip-api.anupok.workers.dev/admin');
+assert.equal(N.rewrite('https://example.com/project100.html',b,'BS'),'https://example.com/project100.html');
+assert.equal(N.rewrite('#journal',b,'BS'),'#journal');
+assert.equal(N.rewrite(b,b,'AD'),'/project100.html?v=123#journal');
+console.log('Calendar-only navigation, unchanged run IDs and hashes, private/external exclusions passed.');
