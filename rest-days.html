@@ -7,7 +7,7 @@
 <div class="panel"><h2>Monthly and yearly totals</h2><div class="row"><label>Totals period <select id="totalsYear"></select></label><label>Group by <select id="periodGroup"><option value="yearly">Year</option><option value="monthly">Month</option></select></label></div><p id="totalsScope" class="small"></p><div class="scroll"><table><thead><tr><th>Period</th><th>Days</th><th>Rest</th><th>Relative</th><th>Combined</th><th>Other</th><th>Unknown</th><th>Distribution</th></tr></thead><tbody id="monthly"></tbody><tfoot id="yearTotals"></tfoot></table></div><p class="small">Newest periods first. Select a year to drill down to months, or select a month to inspect its dates. The first and last periods may be partial.</p></div><div class="panel" id="daySection"><h2>Day-by-day record</h2><div class="row"><label>Daily period <select id="dayYear"></select></label><label id="monthLabel">Month <select id="month"></select></label><label>Show <select id="filter"><option value="all">All days</option><option value="combined">Rest / relative only</option><option value="unknown">Unknown only</option></select></label></div><p id="dayScope" class="small"></p><div class="scroll"><table><thead><tr><th>Date</th><th>Runs</th><th>Total km</th><th>Longest km</th><th>Run load</th><th>Classification</th></tr></thead><tbody id="dayRows"></tbody></table></div><p class="small">A full day with a confirmed absence of runs is rest. An overnight activity beginning the previous date is not silently counted as rest; its training load cannot be accurately apportioned from a summary. Such days are unknown unless already above the selected limit.</p></div><details id="historyRuns" hidden class="panel"><summary><strong>Run-level training loads for selected daily period</strong></summary><p class="small">Actual COROS loads always take precedence; estimates are an approximate retrospective reference. No GPS or model parameters are displayed.</p><div class="scroll"><table><thead><tr><th>Date</th><th>km</th><th>Elapsed min</th><th>Avg HR</th><th>Load</th><th>Provenance</th><th>Estimated range</th><th>Method</th></tr></thead><tbody id="runRows"></tbody></table></div></details></section><footer class="small">FINLIP · Free, optional, and local-first.</footer></main>
 <script src="project6400-calendar.js"></script>
 <script src="project6400-bs.js"></script>
-<script src="rest-days-calendar-v1.js"></script>
+<script src="rest-days-calendar-v1.js"></script><script src="finlip-calendar-nav-v1.js"></script>
 <script>
 'use strict';
 const DAY=86400000,iso=t=>new Date(t).toISOString().slice(0,10),isDate=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&iso(Date.parse(s+'T00:00:00Z'))===s,ts=d=>Date.parse(d+'T00:00:00Z'),nextDay=d=>iso(ts(d)+DAY);
@@ -109,7 +109,7 @@ function periodLabel(k,mode='AD'){return mode==='BS'?RestCalendar.label(k):k;}
 function dateLabel(d,mode='AD'){return mode==='BS'?RestCalendar.dateLabel(d,mode):d;}
 function periodGroups(days,granularity,mode='AD'){const map=new Map();for(const d of days){const k=periodKey(d.date,granularity,mode);if(!map.has(k))map.set(k,[]);map.get(k).push(d);}return [...map.entries()].reverse();}
 const $=id=>document.getElementById(id),fmt=n=>n===null||!Number.isFinite(n)?'—':n.toLocaleString('en-US',{maximumFractionDigits:3}),labels={rest:'Complete rest',relative:'Relative rest',running:'Other running',unknown:'Unknown'};let current=null,pending=null,history=null,calendarMode=new URLSearchParams(location.search).get('calendar')?.toUpperCase()==='BS'&&typeof RestCalendar!=='undefined'?'BS':'AD';
-$('calendarMode').value=calendarMode;
+$('calendarMode').value=calendarMode;window.FinlipCalendarNav?.apply(calendarMode);
 function message(t,error=false){$('status').textContent=t;$('status').className='small'+(error?' error':'')}
 function periodOptions(el,data,daily=false){
  el.replaceChildren();function add(value,label){const o=document.createElement('option');o.value=value;o.textContent=label;el.append(o)}
@@ -160,7 +160,7 @@ $('calendarMode').onchange=()=>{
  const mode=$('calendarMode').value;if(!current||mode===calendarMode)return;
  if(mode==='BS'&&typeof RestCalendar==='undefined'){$('calendarMode').value='AD';message('BS calendar unavailable; AD remains active.',true);return;}
  const old=calendarMode,ss=$('year').value,ds=$('dayYear').value,oldDays=scopedDays(current,ss,old),oldDaily=dailyDays(),oldMonth=$('month').value;
- calendarMode=mode;
+ calendarMode=mode;window.FinlipCalendarNav?.apply(mode,true);
  const summary=/^(?:(?:BS|AD):)?\d{4}$/.test(ss)?(oldDays.length?periodKey(oldDays.at(-1).date,'yearly',mode):'all'):ss;
  const daily=/^(?:(?:BS|AD):)?\d{4}$/.test(ds)?(oldDaily.length?periodKey(oldDaily.at(-1).date,'yearly',mode):'recent:30'):ds;
  for(const id of ['year','totalsYear']){periodOptions($(id),current);$(id).value=summary;}
